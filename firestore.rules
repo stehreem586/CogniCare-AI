@@ -21,12 +21,15 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow create: if ownsPatientData(userId);
+      // A new account may only be created for yourself, as patient or caregiver.
+      allow create: if ownsPatientData(userId)
+        && request.resource.data.role in ['patient', 'caregiver'];
       allow get: if ownsPatientData(userId) || isAuthorizedCaregiverFor(userId);
-      // Legacy accounts may not have a userLookup record yet. Restrict this
-      // compatibility query to documents explicitly filtered as patients.
-      allow list: if isSignedIn() && resource.data.role == 'patient';
-      allow update: if ownsPatientData(userId) || isAuthorizedCaregiverFor(userId);
+      // No broad listing of users. Caregivers find patients through userLookup.
+      allow list: if false;
+      // The role can never be changed after the account is created.
+      allow update: if (ownsPatientData(userId) || isAuthorizedCaregiverFor(userId))
+        && request.resource.data.role == resource.data.role;
       allow delete: if ownsPatientData(userId);
 
       match /healthProfile/{documentId} {
@@ -55,7 +58,9 @@ service cloud.firestore {
     // This collection contains only the minimum information needed to start
     // a caregiver-patient link. Full user documents remain protected above.
     match /userLookup/{email} {
-      allow read: if isSignedIn();
+      // Single lookups only (you must know the email). No listing of all emails.
+      allow get: if isSignedIn();
+      allow list: if false;
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == email;
@@ -71,7 +76,13 @@ service cloud.firestore {
         resource.data.caregiverId == request.auth.uid ||
         resource.data.patientId == request.auth.uid
       );
-      allow create: if isSignedIn() && request.resource.data.caregiverId == request.auth.uid;
+      // Only a caregiver account can link, only to a patient account, never to itself.
+      allow create: if isSignedIn()
+        && request.resource.data.caregiverId == request.auth.uid
+        && request.resource.data.patientId != request.auth.uid
+        && linkId == request.auth.uid + '_' + request.resource.data.patientId
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'caregiver'
+        && get(/databases/$(database)/documents/users/$(request.resource.data.patientId)).data.role == 'patient';
       allow delete: if isSignedIn() && resource.data.caregiverId == request.auth.uid;
       allow update: if false;
     }
