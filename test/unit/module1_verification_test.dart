@@ -21,7 +21,7 @@ void main() {
       final appUser = AppUser(
         uid: 'user_1',
         email: 'caregiver@example.com',
-        name: 'Maida Fayyaz',
+        name: 'Sara Khan',
         role: 'caregiver',
         createdAt: DateTime(2026, 1, 1),
       );
@@ -29,15 +29,15 @@ void main() {
       final userMap = appUser.toMap();
       expect(userMap['role'], equals('caregiver'));
       expect(userMap['email'], equals('caregiver@example.com'));
-      expect(userMap['name'], equals('Maida Fayyaz'));
+      expect(userMap['name'], equals('Sara Khan'));
     });
 
     test('FE-2: User and Caregiver profile model serialization and updating', () {
       final profile = UserProfile(
         uid: 'caregiver_42',
         role: 'caregiver',
-        name: 'Maida Fayyaz',
-        email: 'maida@example.com',
+        name: 'Sara Khan',
+        email: 'sara@example.com',
         phone: '03001234567',
         dateOfBirth: '1995-05-15',
         createdAt: DateTime(2026, 2, 1),
@@ -46,23 +46,23 @@ void main() {
       final map = profile.toMap();
       expect(map['uid'], equals('caregiver_42'));
       expect(map['role'], equals('caregiver'));
-      expect(map['name'], equals('Maida Fayyaz'));
-      expect(map['email'], equals('maida@example.com'));
+      expect(map['name'], equals('Sara Khan'));
+      expect(map['email'], equals('sara@example.com'));
       expect(map['phone'], equals('03001234567'));
       expect(map['dateOfBirth'], equals('1995-05-15'));
 
       final restored = UserProfile.fromMap(map, 'caregiver_42');
-      expect(restored.name, equals('Maida Fayyaz'));
+      expect(restored.name, equals('Sara Khan'));
       expect(restored.role, equals('caregiver'));
       expect(restored.phone, equals('03001234567'));
       expect(restored.dateOfBirth, equals('1995-05-15'));
 
       // Test copyWith for profile updates
       final updated = restored.copyWith(
-        name: 'Maida Fayyaz Updated',
+        name: 'Sara Khan Updated',
         phone: '03009876543',
       );
-      expect(updated.name, equals('Maida Fayyaz Updated'));
+      expect(updated.name, equals('Sara Khan Updated'));
       expect(updated.phone, equals('03009876543'));
       expect(updated.role, equals('caregiver'));
       expect(updated.dateOfBirth, equals('1995-05-15'));

@@ -9,6 +9,8 @@ import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
 import '../widgets/life_story_bottom_bar.dart';
 import '../widgets/memory_card.dart';
+import 'recall_progress_screen.dart';
+import 'recall_session_screen.dart';
 
 class LifeStoryHubScreen extends StatefulWidget {
   final MemoryRepository? memoryRepository;
@@ -295,119 +297,14 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
     );
   }
 
+  /// Patients start an interactive session (FE-5); caregivers see progress.
   void _showRecallSessionDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Row(
-            children: [
-              Icon(
-                Icons.psychology_rounded,
-                color: Color(0xFF2EAA55),
-                size: 28,
-              ),
-              SizedBox(width: 10),
-              Text(
-                'Recall Session (FE-5)',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Next session scheduled for 5:00 PM',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.titleNavy,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Includes 8 photos ready for "Who is this?" and "Do you remember?" interactive recall.\n\nAll photos and tagged people stored in FE-1 will automatically power this recall session.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline,
-                      color: Color(0xFF2EAA55),
-                      size: 20,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '8 photos prepared and tagged',
-                        style: TextStyle(
-                          color: Color(0xFF2E7D32),
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pushNamed(
-                  context,
-                  AppRoutes.recallPrompts,
-                  arguments: {
-                    'patientId': _patientId,
-                    'readOnly': _isPatientView,
-                  },
-                );
-              },
-              child: const Text('Recall Prompts (FE-4)'),
-            ),
-            if (!_isPatientView)
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.pushNamed(
-                    context,
-                    AppRoutes.memoryLibrary,
-                    arguments: {
-                      'patientId': _patientId,
-                      'readOnly': _isPatientView,
-                    },
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2EAA55),
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Review Photos'),
-              ),
-          ],
-        );
-      },
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _isPatientView
+            ? RecallSessionScreen(patientId: _patientId)
+            : RecallProgressScreen(patientId: _patientId),
+      ),
     );
   }
 
@@ -583,14 +480,18 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                                   const SizedBox(width: 14),
 
                                   // Text Content
-                                  const Expanded(
+                                  Expanded(
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
-                                          'Next session • 5:00 PM',
+                                          Firebase.apps.isEmpty
+                                              ? 'Next session • 5:00 PM'
+                                              : (_isPatientView
+                                                    ? 'Start memory activity'
+                                                    : 'Patient recall progress'),
                                           style: TextStyle(
                                             color: Colors.white,
                                             fontSize: 16,
@@ -600,7 +501,9 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                                         ),
                                         SizedBox(height: 3),
                                         Text(
-                                          '"Who is this?" • 8 photos',
+                                          Firebase.apps.isEmpty
+                                              ? '"Who is this?" • 8 photos'
+                                              : '${_memories.length} memories ready for recall',
                                           style: TextStyle(
                                             color: Color(0xFFE8F5E9),
                                             fontSize: 13,

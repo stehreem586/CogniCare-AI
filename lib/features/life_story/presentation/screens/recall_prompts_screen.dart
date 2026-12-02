@@ -6,6 +6,8 @@ import '../../../../services/auth_state_service.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/models/recall_prompt_model.dart';
 import '../../data/datasources/recall_prompt_service.dart';
+import '../../data/datasources/recall_session_repository.dart';
+import 'recall_session_screen.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
 import '../widgets/edit_prompt_dialog.dart';
@@ -53,8 +55,13 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
     if (widget.patientId != null) _patientId = widget.patientId!;
 
-    if (!_isPatientView) {
+    // Demo prompts are only used when Firebase is not initialised (widget
+    // tests). In the real app prompts come from Firestore and the patient's
+    // own memories.
+    if (!_isPatientView && Firebase.apps.isEmpty) {
       _promptService.initializeWithDefaults();
+    } else {
+      _promptService.clear();
     }
     _prompts = _promptService.prompts;
 
@@ -63,21 +70,24 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
 
   Future<void> _loadData() async {
     final list = await _memoryRepository.getMemories(patientId: _patientId);
+    if (!_isPatientView && Firebase.apps.isNotEmpty) {
+      final saved = await RecallPromptRepository.fetchAll(_patientId);
+      _promptService.replaceAll(
+        _promptService.seedFromMemories(list, existing: saved),
+      );
+    }
     if (mounted) {
       setState(() {
         _memories = list;
-        if (_isPatientView) {
-          _prompts = list.isEmpty
-              ? const []
-              : [_promptService.generatePromptFromMemories(list)];
-        }
+        _prompts = _promptService.prompts;
         _isLoading = false;
       });
     }
   }
 
   void _generateAIPrompt() {
-    _promptService.generatePromptFromMemories(_memories);
+    final generated = _promptService.generatePromptFromMemories(_memories);
+    RecallPromptRepository.save(_patientId, generated);
     setState(() {
       _prompts = _promptService.prompts;
       _featuredIndex = 0; // Point to the newly generated prompt
@@ -102,6 +112,8 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
 
   void _sendPrompt(RecallPromptModel prompt) {
     _promptService.sendPrompt(prompt.id);
+    // Stored in Firestore so the patient's "Do you remember?" session uses it.
+    RecallPromptRepository.save(_patientId, prompt.copyWith(status: 'sent'));
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -133,6 +145,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
               _promptService.updatePrompt(updated);
               _prompts = _promptService.prompts;
             });
+            RecallPromptRepository.save(_patientId, updated);
 
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -187,7 +200,12 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
         .map((entry) => MapEntry(entry.key, entry.value))
         .toList();
 
-    if (_isPatientView) return _buildPatientActivity();
+    if (_isPatientView) {
+      return RecallSessionScreen(
+        patientId: _patientId,
+        memoryRepository: _memoryRepository,
+      );
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),

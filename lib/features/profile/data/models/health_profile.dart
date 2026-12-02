@@ -7,7 +7,7 @@ class HealthProfile {
   final DateTime? updatedAt;
 
   const HealthProfile({
-    this.dementiaStage = 'Mild',
+    this.dementiaStage = 'Unspecified',
     this.medicalHistory = '',
     this.careNotes = '',
     this.updatedAt,
@@ -15,7 +15,7 @@ class HealthProfile {
 
   factory HealthProfile.fromMap(Map<String, dynamic> map) {
     return HealthProfile(
-      dementiaStage: map['dementiaStage'] ?? 'Mild',
+      dementiaStage: map['dementiaStage'] ?? 'Unspecified',
       medicalHistory: map['medicalHistory'] ?? '',
       careNotes: map['careNotes'] ?? '',
       updatedAt: AppDateUtils.fromTimestamp(map['updatedAt']),

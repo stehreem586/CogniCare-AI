@@ -108,6 +108,7 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
     final pickedDate = await showDatePicker(
       context: context,
       initialDate: DateTime(1960, 1, 1),
+      helpText: 'Select date of birth',
       firstDate: firstDate,
       lastDate: lastDate,
       builder: (context, child) {

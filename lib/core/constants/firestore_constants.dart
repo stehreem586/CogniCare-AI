@@ -8,6 +8,7 @@ class FirestoreConstants {
   static const String healthProfileDocId = 'info';
   static const String emergencyContactsSubcollection = 'emergencyContacts';
   static const String caregiverPatientLinksCollection = 'caregiverPatientLinks';
+  static const String linkRequestsCollection = 'linkRequests';
 
   // User document field keys
   static const String fieldUid = 'uid';
@@ -30,6 +31,10 @@ class FirestoreConstants {
   // Caregiver Patient Link field keys
   static const String fieldCaregiverId = 'caregiverId';
   static const String fieldPatientId = 'patientId';
+  static const String fieldCaregiverName = 'caregiverName';
+  static const String fieldCaregiverEmail = 'caregiverEmail';
+  static const String fieldStatus = 'status';
+  static const String requestStatusPending = 'pending';
 
   // Module 4 Life Story & Memory constants
   static const String memoriesCollection = 'memories';

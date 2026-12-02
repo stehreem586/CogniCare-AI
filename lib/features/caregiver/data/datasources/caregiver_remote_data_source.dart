@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/firestore_constants.dart';
+import '../../../../core/constants/role_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../profile/data/models/health_profile.dart';
 import '../../../profile/data/models/user_profile.dart';
 import '../models/caregiver_patient_link.dart';
+import '../models/link_request.dart';
 
 abstract class CaregiverRemoteDataSource {
   Future<List<CaregiverPatientLink>> getLinkedPatients({
@@ -19,10 +21,21 @@ abstract class CaregiverRemoteDataSource {
     required String patientId,
     required HealthProfile profile,
   });
-  Future<void> linkPatientByEmail({
+  /// Sends a link request. The caregiver gets NO access until the patient
+  /// approves it.
+  Future<void> sendLinkRequest({
     required String caregiverId,
+    required String caregiverName,
+    required String caregiverEmail,
     required String patientEmail,
   });
+  Stream<List<LinkRequest>> streamPendingRequests({required String patientId});
+  Stream<List<CaregiverPatientLink>> streamLinkedCaregivers({
+    required String patientId,
+  });
+  Future<void> approveRequest({required LinkRequest request});
+  Future<void> declineRequest({required String requestId});
+  Future<void> removeLink({required String linkId});
 }
 
 class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
@@ -100,7 +113,7 @@ class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
           .get();
 
       if (!doc.exists || doc.data() == null) {
-        return const HealthProfile(dementiaStage: 'Mild');
+        return const HealthProfile();
       }
       return HealthProfile.fromMap(doc.data()!);
     } catch (e) {
@@ -117,6 +130,7 @@ class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
         );
       }
       final profileMap = profile.toMap();
+      profileMap.remove('createdAt');
       profileMap['updatedAt'] = FieldValue.serverTimestamp();
       profileMap['name'] = profile.name.trim();
       profileMap['displayName'] = profile.name.trim();
@@ -126,18 +140,6 @@ class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
           .collection(FirestoreConstants.usersCollection)
           .doc(profile.uid)
           .set(profileMap, SetOptions(merge: true));
-
-      if (profile.email.isNotEmpty) {
-        try {
-          await _firestore
-              .collection(FirestoreConstants.userLookupCollection)
-              .doc(profile.email.trim().toLowerCase())
-              .set({
-                FirestoreConstants.fieldName: profile.name.trim(),
-                FirestoreConstants.fieldPhone: profile.phone,
-              }, SetOptions(merge: true));
-        } catch (_) {}
-      }
     } catch (e) {
       throw AppException.fromFirebaseException(e);
     }
@@ -161,63 +163,157 @@ class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
   }
 
   @override
-  Future<void> linkPatientByEmail({
+  Future<void> sendLinkRequest({
     required String caregiverId,
+    required String caregiverName,
+    required String caregiverEmail,
     required String patientEmail,
   }) async {
     try {
       final normalizedEmail = patientEmail.trim().toLowerCase();
+      if (normalizedEmail == caregiverEmail.trim().toLowerCase()) {
+        throw const AppException('You cannot link to your own account.');
+      }
+
       final lookup = await _firestore
           .collection(FirestoreConstants.userLookupCollection)
           .doc(normalizedEmail)
           .get();
 
-      String? patientId;
-      if (lookup.exists && lookup.data() != null) {
-        final lookupData = lookup.data()!;
-        if (lookupData[FirestoreConstants.fieldRole] != 'patient') {
-          throw const AppException(
-            'The account with this email is not a patient.',
-          );
-        }
-        patientId = lookupData[FirestoreConstants.fieldUid] as String?;
-      } else {
-        // Compatibility path for patient profiles created before userLookup.
-        final legacyPatients = await _firestore
-            .collection(FirestoreConstants.usersCollection)
-            .where(FirestoreConstants.fieldEmail, isEqualTo: normalizedEmail)
-            .where(FirestoreConstants.fieldRole, isEqualTo: 'patient')
-            .limit(1)
-            .get();
-        if (legacyPatients.docs.isNotEmpty) {
-          patientId = legacyPatients.docs.first.id;
-        }
+      final lookupData = lookup.data();
+      // One neutral message for "no such email" and "not a patient" so the
+      // form cannot be used to discover which emails are registered.
+      if (lookupData == null ||
+          lookupData[FirestoreConstants.fieldRole] != RoleConstants.patient) {
+        throw const AppException(
+          'No patient account was found with this email address.',
+        );
       }
-
+      final patientId = lookupData[FirestoreConstants.fieldUid] as String?;
       if (patientId == null || patientId.isEmpty) {
-        throw const AppException('No patient found with this email address.');
+        throw const AppException(
+          'No patient account was found with this email address.',
+        );
       }
 
-      // Check if link already exists
-      final existingLink = await _firestore
-          .collection(FirestoreConstants.caregiverPatientLinksCollection)
+      final linksRef = _firestore.collection(
+        FirestoreConstants.caregiverPatientLinksCollection,
+      );
+      final existingLink = await linksRef
           .where(FirestoreConstants.fieldCaregiverId, isEqualTo: caregiverId)
           .where(FirestoreConstants.fieldPatientId, isEqualTo: patientId)
+          .limit(1)
           .get();
-
       if (existingLink.docs.isNotEmpty) {
-        throw const AppException('Patient is already linked to your account.');
+        throw const AppException('This patient is already linked to you.');
       }
 
-      final docRef = _firestore
-          .collection(FirestoreConstants.caregiverPatientLinksCollection)
-          .doc('${caregiverId}_$patientId');
+      final requestsRef = _firestore.collection(
+        FirestoreConstants.linkRequestsCollection,
+      );
+      final existingRequest = await requestsRef
+          .where(FirestoreConstants.fieldCaregiverId, isEqualTo: caregiverId)
+          .where(FirestoreConstants.fieldPatientId, isEqualTo: patientId)
+          .limit(1)
+          .get();
+      if (existingRequest.docs.isNotEmpty) {
+        throw const AppException(
+          'A request is already waiting for this patient to approve.',
+        );
+      }
 
-      await docRef.set({
-        FirestoreConstants.fieldCaregiverId: caregiverId,
-        FirestoreConstants.fieldPatientId: patientId,
-        FirestoreConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
-      });
+      await requestsRef
+          .doc(LinkRequest.buildId(caregiverId, patientId))
+          .set({
+            FirestoreConstants.fieldCaregiverId: caregiverId,
+            FirestoreConstants.fieldCaregiverName: caregiverName.trim(),
+            FirestoreConstants.fieldCaregiverEmail:
+                caregiverEmail.trim().toLowerCase(),
+            FirestoreConstants.fieldPatientId: patientId,
+            FirestoreConstants.fieldStatus:
+                FirestoreConstants.requestStatusPending,
+            FirestoreConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
+          });
+    } catch (e) {
+      throw AppException.fromFirebaseException(e);
+    }
+  }
+
+  @override
+  Stream<List<LinkRequest>> streamPendingRequests({required String patientId}) {
+    return _firestore
+        .collection(FirestoreConstants.linkRequestsCollection)
+        .where(FirestoreConstants.fieldPatientId, isEqualTo: patientId)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => LinkRequest.fromMap(d.data(), d.id))
+              .toList(),
+        );
+  }
+
+  @override
+  Stream<List<CaregiverPatientLink>> streamLinkedCaregivers({
+    required String patientId,
+  }) {
+    return _firestore
+        .collection(FirestoreConstants.caregiverPatientLinksCollection)
+        .where(FirestoreConstants.fieldPatientId, isEqualTo: patientId)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => CaregiverPatientLink.fromMap(d.data(), d.id))
+              .toList(),
+        );
+  }
+
+  @override
+  Future<void> approveRequest({required LinkRequest request}) async {
+    try {
+      // Link creation and request deletion succeed or fail together.
+      final batch = _firestore.batch();
+      batch.set(
+        _firestore
+            .collection(FirestoreConstants.caregiverPatientLinksCollection)
+            .doc(request.id),
+        {
+          FirestoreConstants.fieldCaregiverId: request.caregiverId,
+          FirestoreConstants.fieldPatientId: request.patientId,
+          FirestoreConstants.fieldCaregiverName: request.caregiverName,
+          FirestoreConstants.fieldCaregiverEmail: request.caregiverEmail,
+          FirestoreConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
+        },
+      );
+      batch.delete(
+        _firestore
+            .collection(FirestoreConstants.linkRequestsCollection)
+            .doc(request.id),
+      );
+      await batch.commit();
+    } catch (e) {
+      throw AppException.fromFirebaseException(e);
+    }
+  }
+
+  @override
+  Future<void> declineRequest({required String requestId}) async {
+    try {
+      await _firestore
+          .collection(FirestoreConstants.linkRequestsCollection)
+          .doc(requestId)
+          .delete();
+    } catch (e) {
+      throw AppException.fromFirebaseException(e);
+    }
+  }
+
+  @override
+  Future<void> removeLink({required String linkId}) async {
+    try {
+      await _firestore
+          .collection(FirestoreConstants.caregiverPatientLinksCollection)
+          .doc(linkId)
+          .delete();
     } catch (e) {
       throw AppException.fromFirebaseException(e);
     }

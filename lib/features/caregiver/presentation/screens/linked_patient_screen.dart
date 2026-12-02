@@ -257,7 +257,7 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                               ),
                               Chip(
                                 label: Text(
-                                  _healthProfile?.dementiaStage ?? 'Mild',
+                                  _healthProfile?.dementiaStage ?? 'Unspecified',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,

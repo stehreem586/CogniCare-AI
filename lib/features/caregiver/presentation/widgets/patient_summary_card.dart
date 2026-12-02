@@ -10,7 +10,7 @@ class PatientSummaryCard extends StatelessWidget {
   const PatientSummaryCard({
     super.key,
     required this.patientName,
-    this.dementiaStage = 'Mild',
+    this.dementiaStage = 'Unspecified',
     this.relationship = 'Linked Patient',
     this.onViewDetails,
   });
@@ -86,7 +86,7 @@ class PatientSummaryCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Stage: $dementiaStage',
+                            dementiaStage == 'Unspecified' ? 'Stage: not set' : 'Stage: $dementiaStage',
                             style: const TextStyle(
                               fontSize: 11.5,
                               color: AppColors.brandTeal,

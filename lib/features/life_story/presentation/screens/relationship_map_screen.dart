@@ -59,8 +59,12 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
     if (widget.patientId != null) _patientId = widget.patientId!;
     if (widget.patientName != null) _patientName = widget.patientName!;
 
-    if (!_isPatientView) {
+    // The demo graph is only for widget tests (no Firebase). In the real app
+    // the graph is always built from the patient's saved memories.
+    if (!_isPatientView && Firebase.apps.isEmpty) {
       _graphService.initializeWithDefaults();
+    } else {
+      _graphService.initializeFromMemories(const []);
     }
     _nodes = _graphService.nodes;
     _edges = _graphService.edges;
@@ -78,7 +82,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
     if (mounted) {
       setState(() {
         _allMemories = list;
-        if (_isPatientView) {
+        if (_isPatientView || Firebase.apps.isNotEmpty) {
           _graphService.initializeFromMemories(list);
           _nodes = _graphService.nodes;
           _edges = _graphService.edges;

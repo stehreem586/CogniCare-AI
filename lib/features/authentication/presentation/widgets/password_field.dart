@@ -7,6 +7,8 @@ class PasswordField extends StatelessWidget {
   final TextEditingController? controller;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onChanged;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
 
   const PasswordField({
     super.key,
@@ -15,6 +17,8 @@ class PasswordField extends StatelessWidget {
     this.controller,
     this.validator,
     this.onChanged,
+    this.textInputAction,
+    this.onFieldSubmitted,
   });
 
   @override
@@ -27,6 +31,8 @@ class PasswordField extends StatelessWidget {
       isPassword: true,
       validator: validator,
       onChanged: onChanged,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
     );
   }
 }

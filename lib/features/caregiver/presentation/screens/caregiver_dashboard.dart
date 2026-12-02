@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/cognicare_bottom_bar.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../../authentication/data/repositories/auth_repository_impl.dart';
+import '../../../profile/data/models/health_profile.dart';
 import '../../../profile/data/models/user_profile.dart';
 import '../../data/repositories/caregiver_repository_impl.dart';
 import '../widgets/patient_summary_card.dart';
@@ -26,6 +27,7 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
   List<UserProfile> _linkedPatients = [];
   String _caregiverName = 'Caregiver';
   String _caregiverId = '';
+  final Map<String, Future<HealthProfile?>> _stageFutures = {};
 
   @override
   void initState() {
@@ -86,7 +88,7 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text(
-                      'Enter the registered patient\'s email address to request access.',
+                      'Enter the registered patient\'s email address. The patient will be asked to approve your request.',
                       style: TextStyle(
                         fontSize: 14,
                         color: AppColors.textSecondary,
@@ -121,16 +123,22 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                             });
 
                             try {
-                              await CaregiverRepositoryImpl()
-                                  .linkPatientByEmail(
-                                    caregiverId: _caregiverId,
-                                    patientEmail: emailController.text.trim(),
-                                  );
+                              final me = AuthStateService.instance;
+                              await CaregiverRepositoryImpl().sendLinkRequest(
+                                caregiverId: _caregiverId,
+                                caregiverName:
+                                    me.currentUserProfile?.name ??
+                                    me.currentFirebaseUser?.displayName ??
+                                    'Caregiver',
+                                caregiverEmail:
+                                    me.currentFirebaseUser?.email ?? '',
+                                patientEmail: emailController.text.trim(),
+                              );
 
                               if (dialogContext.mounted) {
                                 SnackbarUtils.showSuccess(
                                   dialogContext,
-                                  'Patient linked successfully!',
+                                  'Request sent. The patient must approve it before you can see their data.',
                                 );
                                 Navigator.pop(dialogContext);
                               }
@@ -164,7 +172,7 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Link Patient'),
+                      : const Text('Send Request'),
                 ),
               ],
             );
@@ -319,9 +327,21 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                                   const SizedBox(height: 14),
                               itemBuilder: (context, index) {
                                 final patient = _linkedPatients[index];
-                                return PatientSummaryCard(
+                                final stageFuture = _stageFutures.putIfAbsent(
+                                  patient.uid,
+                                  () => CaregiverRepositoryImpl()
+                                      .getPatientHealthProfile(
+                                        patientId: patient.uid,
+                                      ),
+                                );
+                                return FutureBuilder<HealthProfile?>(
+                                  future: stageFuture,
+                                  builder: (context, snapshot) {
+                                    return PatientSummaryCard(
                                   patientName: patient.name,
-                                  dementiaStage: 'Mild',
+                                  dementiaStage:
+                                      snapshot.data?.dementiaStage ??
+                                      'Unspecified',
                                   relationship: 'Linked Patient',
                                   onViewDetails: () {
                                     Navigator.pushNamed(
@@ -329,6 +349,8 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                                       AppRoutes.linkedPatient,
                                       arguments: patient,
                                     );
+                                  },
+                                );
                                   },
                                 );
                               },
