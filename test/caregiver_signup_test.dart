@@ -13,6 +13,7 @@ class MockAuthRepository implements AuthRepository {
   String? lastSignedUpRole;
   String? lastSignedUpName;
   String? lastSignedUpEmail;
+  String? lastSignedUpPhone;
 
   @override
   Stream<User?> get authStateChanges => const Stream.empty();
@@ -23,7 +24,9 @@ class MockAuthRepository implements AuthRepository {
     required String password,
     required String name,
     required String role,
+    String? phone,
   }) async {
+    lastSignedUpPhone = phone;
     lastSignedUpEmail = email;
     lastSignedUpName = name;
     lastSignedUpRole = role;
@@ -43,6 +46,9 @@ class MockAuthRepository implements AuthRepository {
   }) async => null;
 
   @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
   Future<void> signOut() async {}
 
   @override
@@ -56,6 +62,7 @@ class MockAuthRepository implements AuthRepository {
 }
 
 void main() {
+  signupFormValidationTests();
   testWidgets('SignupScreen adopts Caregiver role from route arguments', (tester) async {
     final mockAuth = MockAuthRepository();
 
@@ -106,7 +113,7 @@ void main() {
     expect(roleSelector.selectedRole, equals(UserRole.caregiver));
   });
 
-  testWidgets('Caregiver signup creates user with role caregiver for Maida Fayyaz', (tester) async {
+  testWidgets('Caregiver signup sends name, role, email and phone to the repository', (tester) async {
     final mockAuth = MockAuthRepository();
 
     await tester.pumpWidget(
@@ -152,5 +159,35 @@ void main() {
     expect(mockAuth.lastSignedUpName, equals('Maida Fayyaz'));
     expect(mockAuth.lastSignedUpRole, equals('caregiver'));
     expect(mockAuth.lastSignedUpEmail, equals('maida.fayyaz@example.com'));
+    // Phone is now sent with the sign-up call (single atomic profile write).
+    expect(mockAuth.lastSignedUpPhone, equals('03001234567'));
+  });
+}
+
+// Extra validation behaviour of the sign-up form.
+void signupFormValidationTests() {
+  testWidgets('SignupScreen blocks weak passwords and does not call sign-up', (tester) async {
+    final mockAuth = MockAuthRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SignupScreen(initialRole: UserRole.patient, authRepository: mockAuth),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Ayesha Khan');
+    await tester.enterText(fields.at(1), 'ayesha@example.com');
+    await tester.enterText(fields.at(2), '03001234567');
+    await tester.enterText(fields.at(3), 'weak');
+    await tester.enterText(fields.at(4), 'weak');
+
+    final button = find.byType(AppButton);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(mockAuth.lastSignedUpEmail, isNull);
+    expect(find.textContaining('at least 8 characters'), findsOneWidget);
   });
 }

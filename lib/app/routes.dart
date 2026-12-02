@@ -12,6 +12,8 @@ import '../features/profile/presentation/screens/emergency_contacts_screen.dart'
 import '../features/profile/presentation/screens/edit_patient_profile_screen.dart';
 import '../features/caregiver/presentation/screens/caregiver_dashboard.dart';
 import '../features/caregiver/presentation/screens/linked_patient_screen.dart';
+import '../features/caregiver/presentation/screens/link_requests_screen.dart';
+import '../core/widgets/role_guard.dart';
 import '../features/adaptive_therapy/assessment_module.dart';
 import '../features/adaptive_therapy/data/models/therapy_models.dart';
 import '../features/life_story/presentation/screens/life_story_hub_screen.dart';
@@ -37,6 +39,7 @@ class AppRoutes {
   static const String editPatientProfile = '/edit-patient-profile';
   static const String caregiverDashboard = '/caregiver-dashboard';
   static const String linkedPatient = '/linked-patient';
+  static const String linkRequests = '/link-requests';
   static const String adaptiveTherapy = '/adaptive-therapy';
   static const String lifeStoryHub = '/life-story-hub';
   static const String newMemory = '/new-memory';
@@ -60,13 +63,32 @@ class AppRoutes {
       return SignupScreen(initialRole: initialRole);
     },
     forgotPassword: (context) => const ForgotPasswordScreen(),
-    patientProfile: (context) => const PatientProfileScreen(),
-    caregiverProfile: (context) => const CaregiverProfileScreen(),
-    healthProfile: (context) => const HealthProfileScreen(),
-    emergencyContacts: (context) => const EmergencyContactsScreen(),
-    editPatientProfile: (context) => const EditPatientProfileScreen(),
-    caregiverDashboard: (context) => const CaregiverDashboard(),
-    linkedPatient: (context) => const LinkedPatientScreen(),
+    patientProfile: (context) => const RoleGuard(
+      allowedRole: 'patient',
+      child: PatientProfileScreen(),
+    ),
+    caregiverProfile: (context) => const RoleGuard(
+      allowedRole: 'caregiver',
+      child: CaregiverProfileScreen(),
+    ),
+    healthProfile: (context) =>
+        const RoleGuard(child: HealthProfileScreen()),
+    emergencyContacts: (context) =>
+        const RoleGuard(child: EmergencyContactsScreen()),
+    editPatientProfile: (context) =>
+        const RoleGuard(child: EditPatientProfileScreen()),
+    caregiverDashboard: (context) => const RoleGuard(
+      allowedRole: 'caregiver',
+      child: CaregiverDashboard(),
+    ),
+    linkedPatient: (context) => const RoleGuard(
+      allowedRole: 'caregiver',
+      child: LinkedPatientScreen(),
+    ),
+    linkRequests: (context) => const RoleGuard(
+      allowedRole: 'patient',
+      child: LinkRequestsScreen(),
+    ),
     lifeStoryHub: (context) {
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args is UserProfile) {

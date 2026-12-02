@@ -8,8 +8,6 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../services/auth_state_service.dart';
-import '../../../profile/data/models/user_profile.dart';
-import '../../../profile/data/repositories/profile_repository_impl.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../widgets/password_field.dart';
@@ -84,6 +82,7 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _handleSignUp() async {
+    if (_isLoading) return; // ignore repeated Enter / taps while signing up
     if (_formKey.currentState?.validate() ?? false) {
       setState(() {
         _isLoading = true;
@@ -96,6 +95,7 @@ class _SignupScreenState extends State<SignupScreen> {
           password: _passwordController.text,
           name: _nameController.text.trim(),
           role: roleStr,
+          phone: _phoneController.text.trim(),
         ).timeout(
           const Duration(seconds: 30),
           onTimeout: () {
@@ -104,31 +104,17 @@ class _SignupScreenState extends State<SignupScreen> {
         );
 
         if (appUser != null) {
-          // Store phone number into Firestore user profile if provided
-          if (_phoneController.text.trim().isNotEmpty) {
-            try {
-              final userProfile = UserProfile(
-                uid: appUser.uid,
-                role: roleStr,
-                name: appUser.name,
-                email: appUser.email,
-                phone: _phoneController.text.trim(),
-                createdAt: appUser.createdAt,
-              );
-              await ProfileRepositoryImpl()
-                  .updateUserProfile(profile: userProfile)
-                  .timeout(const Duration(seconds: 15), onTimeout: () {});
-            } catch (_) {}
-          }
-
           AuthStateService.instance.setCurrentUser(appUser);
 
           if (!mounted) return;
 
           // Display explicit confirmation message requested by user
-          SnackbarUtils.showSuccess(context, 'Profile created successfully!');
+          SnackbarUtils.showSuccess(
+            context,
+            'Account created! Please check your email to verify your address.',
+          );
 
-          await Future.delayed(const Duration(milliseconds: 1000));
+          await Future.delayed(const Duration(milliseconds: 1500));
           if (!mounted) return;
 
           if (roleStr == 'caregiver') {
@@ -249,6 +235,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           icon: Icons.person_outline_rounded,
                           controller: _nameController,
                           keyboardType: TextInputType.name,
+                          textInputAction: TextInputAction.next,
                           validator: Validators.validateName,
                         ),
                         AppTextField(
@@ -257,6 +244,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           icon: Icons.mail_outline_rounded,
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
                           validator: Validators.validateEmail,
                         ),
                         AppTextField(
@@ -265,18 +253,22 @@ class _SignupScreenState extends State<SignupScreen> {
                           icon: Icons.phone_outlined,
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
                           validator: Validators.validatePhone,
                         ),
                         PasswordField(
                           labelText: 'Password',
-                          hintText: '•••••••••',
+                          hintText: 'Min 8 chars, upper, lower & number',
                           controller: _passwordController,
+                          textInputAction: TextInputAction.next,
                           validator: Validators.validatePassword,
                         ),
                         PasswordField(
                           labelText: 'Confirm Password',
                           hintText: '•••••••••',
                           controller: _confirmPasswordController,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _handleSignUp(),
                           validator: (val) => Validators.validateConfirmPassword(
                             val,
                             _passwordController.text,

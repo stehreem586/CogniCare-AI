@@ -20,21 +20,59 @@ service cloud.firestore {
       );
     }
 
+    // ---- Helpers --------------------------------------------------------
+    function roleOf(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+
+    function tokenEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isText(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isOptionalText(value, maxLen) {
+      return value == null || (value is string && value.size() <= maxLen);
+    }
+
+    // Fields a user document may contain after create/update.
+    function validUserData(d) {
+      return isText(d.get('name', ''), 2, 100)
+        && isOptionalText(d.get('phone', null), 30)
+        && isOptionalText(d.get('dateOfBirth', null), 10);
+    }
+
     match /users/{userId} {
-      // A new account may only be created for yourself, as patient or caregiver.
+      // A new account may only be created for yourself, as patient or caregiver,
+      // with the email address that Firebase Auth has verified for the login.
       allow create: if ownsPatientData(userId)
-        && request.resource.data.role in ['patient', 'caregiver'];
+        && request.resource.data.role in ['patient', 'caregiver']
+        && request.resource.data.uid == userId
+        && request.auth.token.email != null
+        && request.resource.data.email.lower() == tokenEmail()
+        && validUserData(request.resource.data);
       allow get: if ownsPatientData(userId) || isAuthorizedCaregiverFor(userId);
       // No broad listing of users. Caregivers find patients through userLookup.
       allow list: if false;
-      // The role can never be changed after the account is created.
+      // Role, uid and email are immutable after creation.
       allow update: if (ownsPatientData(userId) || isAuthorizedCaregiverFor(userId))
-        && request.resource.data.role == resource.data.role;
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.uid == resource.data.get('uid', userId)
+        && request.resource.data.email == resource.data.get('email', request.resource.data.email)
+        && validUserData(request.resource.data);
       allow delete: if ownsPatientData(userId);
 
       match /healthProfile/{documentId} {
         allow read: if mayViewPatientData(userId);
-        allow create, update: if ownsPatientData(userId) || isAuthorizedCaregiverFor(userId);
+        allow create, update: if (ownsPatientData(userId) || isAuthorizedCaregiverFor(userId))
+          && documentId == 'info'
+          && request.resource.data.keys().hasOnly(
+               ['dementiaStage', 'medicalHistory', 'careNotes', 'updatedAt'])
+          && request.resource.data.dementiaStage in ['Mild', 'Moderate', 'Unspecified']
+          && isText(request.resource.data.get('medicalHistory', ''), 0, 2000)
+          && isText(request.resource.data.get('careNotes', ''), 0, 2000);
         allow delete: if ownsPatientData(userId);
       }
 
@@ -43,7 +81,13 @@ service cloud.firestore {
         // Patients and their linked caregivers may maintain emergency contacts.
         // The caregiver link is scoped to this patient's document, so a
         // caregiver cannot write contacts for an unrelated patient.
-        allow create, update, delete: if ownsPatientData(userId) || isAuthorizedCaregiverFor(userId);
+        allow create, update: if (ownsPatientData(userId) || isAuthorizedCaregiverFor(userId))
+          && request.resource.data.keys().hasOnly(
+               ['id', 'name', 'relationship', 'phone', 'phoneNumber', 'createdAt'])
+          && isText(request.resource.data.get('name', ''), 2, 100)
+          && isText(request.resource.data.get('relationship', ''), 1, 50)
+          && isText(request.resource.data.get('phone', ''), 7, 30);
+        allow delete: if ownsPatientData(userId) || isAuthorizedCaregiverFor(userId);
       }
 
       match /memories/{memoryId} {
@@ -53,37 +97,95 @@ service cloud.firestore {
         // can read their story but cannot write, edit, or delete it.
         allow create, update, delete: if isAuthorizedCaregiverFor(userId);
       }
+
+      // FE-5: results of the patient's "Who is this?" / "Do you remember?"
+      // sessions. The patient writes them; the patient and caregiver read them.
+      match /recallSessions/{sessionId} {
+        allow read: if mayViewPatientData(userId);
+        allow create: if ownsPatientData(userId);
+        allow update, delete: if false;
+      }
+
+      // FE-4: recall prompts managed by the linked caregiver.
+      match /recallPrompts/{promptId} {
+        allow read: if mayViewPatientData(userId);
+        allow create, update, delete: if isAuthorizedCaregiverFor(userId);
+      }
     }
 
-    // This collection contains only the minimum information needed to start
-    // a caregiver-patient link. Full user documents remain protected above.
+    // Minimal data needed to start a caregiver link request. Full user
+    // documents remain protected above. Only the owner of an email address
+    // (as proven by their Firebase Auth token) can create its lookup entry,
+    // so nobody can pre-register someone else's email.
     match /userLookup/{email} {
       // Single lookups only (you must know the email). No listing of all emails.
       allow get: if isSignedIn();
       allow list: if false;
       allow create: if isSignedIn()
+        && request.auth.token.email != null
+        && email == tokenEmail()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'role'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.email == email;
+        && request.resource.data.email == email
+        && request.resource.data.role in ['patient', 'caregiver'];
       allow update: if isSignedIn()
         && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'role'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.email == email;
+        && request.resource.data.email == email
+        && request.resource.data.role == resource.data.role;
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // A caregiver asks to be linked; the patient must approve. Document id is
+    // "<caregiverId>_<patientId>".
+    match /linkRequests/{requestId} {
+      allow read: if isSignedIn() && (
+        resource.data.caregiverId == request.auth.uid ||
+        resource.data.patientId == request.auth.uid
+      );
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(
+             ['caregiverId', 'caregiverName', 'caregiverEmail', 'patientId', 'status', 'createdAt'])
+        && request.resource.data.caregiverId == request.auth.uid
+        && request.resource.data.patientId != request.auth.uid
+        && requestId == request.auth.uid + '_' + request.resource.data.patientId
+        && request.resource.data.status == 'pending'
+        && isText(request.resource.data.caregiverName, 0, 100)
+        && request.resource.data.caregiverEmail == tokenEmail()
+        && roleOf(request.auth.uid) == 'caregiver'
+        && roleOf(request.resource.data.patientId) == 'patient';
+      allow update: if false;
+      // Caregiver cancels, or patient declines / cleans up after approval.
+      allow delete: if isSignedIn() && (
+        resource.data.caregiverId == request.auth.uid ||
+        resource.data.patientId == request.auth.uid
+      );
+    }
+
+    // A link gives a caregiver access to a patient's data, so ONLY THE PATIENT
+    // can create it, and only to answer an existing request from that caregiver.
     match /caregiverPatientLinks/{linkId} {
       allow read: if isSignedIn() && (
         resource.data.caregiverId == request.auth.uid ||
         resource.data.patientId == request.auth.uid
       );
-      // Only a caregiver account can link, only to a patient account, never to itself.
       allow create: if isSignedIn()
-        && request.resource.data.caregiverId == request.auth.uid
-        && request.resource.data.patientId != request.auth.uid
-        && linkId == request.auth.uid + '_' + request.resource.data.patientId
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'caregiver'
-        && get(/databases/$(database)/documents/users/$(request.resource.data.patientId)).data.role == 'patient';
-      allow delete: if isSignedIn() && resource.data.caregiverId == request.auth.uid;
+        && request.resource.data.keys().hasOnly(
+             ['caregiverId', 'patientId', 'caregiverName', 'caregiverEmail', 'createdAt'])
+        && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.caregiverId != request.auth.uid
+        && linkId == request.resource.data.caregiverId + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/linkRequests/$(linkId))
+        && get(/databases/$(database)/documents/linkRequests/$(linkId)).data.patientId == request.auth.uid
+        && get(/databases/$(database)/documents/linkRequests/$(linkId)).data.caregiverId == request.resource.data.caregiverId
+        && roleOf(request.auth.uid) == 'patient'
+        && roleOf(request.resource.data.caregiverId) == 'caregiver';
+      // Either side can end the relationship.
+      allow delete: if isSignedIn() && (
+        resource.data.caregiverId == request.auth.uid ||
+        resource.data.patientId == request.auth.uid
+      );
       allow update: if false;
     }
 

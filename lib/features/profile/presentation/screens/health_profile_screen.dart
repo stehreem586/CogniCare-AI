@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_dropdown.dart';
 import '../../../../core/widgets/app_loader.dart';
@@ -25,7 +26,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   late final TextEditingController _medicalHistoryController;
   late final TextEditingController _careNotesController;
 
-  String _dementiaStage = 'Mild';
+  String _dementiaStage = 'Unspecified';
   bool _isLoading = true;
   bool _isSaving = false;
   String _targetUid = '';
@@ -33,7 +34,6 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   final List<String> _dementiaStages = const [
     'Mild',
     'Moderate',
-    'Severe',
     'Unspecified',
   ];
 
@@ -71,7 +71,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
           if (healthProfile != null) {
             _dementiaStage = _dementiaStages.contains(healthProfile.dementiaStage)
                 ? healthProfile.dementiaStage
-                : 'Mild';
+                : 'Unspecified';
             _medicalHistoryController.text = healthProfile.medicalHistory;
             _careNotesController.text = healthProfile.careNotes;
           }
@@ -154,7 +154,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Manage dementia stage, medical history, and care notes.',
+                        'Manage dementia stage, medical history, and care notes. CogniCare AI is designed for mild dementia and does not provide medical diagnosis.',
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 14,
@@ -191,6 +191,8 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                         controller: _medicalHistoryController,
                         maxLines: 4,
                         keyboardType: TextInputType.multiline,
+                        validator: (v) =>
+                            Validators.validateOptionalText(v, 'Medical history'),
                       ),
 
                       // Special Care Notes
@@ -201,6 +203,8 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                         controller: _careNotesController,
                         maxLines: 4,
                         keyboardType: TextInputType.multiline,
+                        validator: (v) =>
+                            Validators.validateOptionalText(v, 'Care notes'),
                       ),
 
                       const SizedBox(height: 28),

@@ -143,57 +143,104 @@ class RelationshipGraphService {
     ];
   }
 
-  /// Builds a read-only graph from the patient's saved memories. This avoids
-  /// showing the caregiver design fixture to patients with different data.
+  /// Builds the graph from the patient's saved memories (FE-3).
+  ///
+  /// Every person, place and event becomes a node. Nodes that appear in the
+  /// same memory are linked together with dashed edges, and a node's memory
+  /// count includes every memory it appears in.
   void initializeFromMemories(List<MemoryModel> memories) {
-    final nodes = <RelationshipNode>[];
-    final seen = <String>{};
+    final order = <String>[];
+    final names = <String, String>{};
+    final types = <String, RelationshipNodeType>{};
+    final memoryIds = <String, List<String>>{};
+    final linked = <String>{};
+    final linkPairs = <List<String>>[];
 
-    void addNode(String name, RelationshipNodeType type, List<String> ids) {
-      final key = '${type.name}:${name.toLowerCase()}';
-      if (name.trim().isEmpty || !seen.add(key)) return;
-      final linkedIds = memories
-          .where((memory) => ids.contains(memory.id))
-          .map((memory) => memory.id)
-          .toList();
+    String register(String name, RelationshipNodeType type, String memoryId) {
+      final key = '${type.name}:${name.trim().toLowerCase()}';
+      if (!names.containsKey(key)) {
+        names[key] = name.trim();
+        types[key] = type;
+        memoryIds[key] = <String>[];
+        order.add(key);
+      }
+      if (!memoryIds[key]!.contains(memoryId)) memoryIds[key]!.add(memoryId);
+      return key;
+    }
+
+    void link(String a, String b) {
+      final pair = a.compareTo(b) < 0 ? '$a|$b' : '$b|$a';
+      if (a == b || !linked.add(pair)) return;
+      linkPairs.add([a, b]);
+    }
+
+    for (final memory in memories) {
+      final title = memory.title.trim().isEmpty
+          ? 'Untitled memory'
+          : memory.title;
+      final eventKey = register(title, RelationshipNodeType.event, memory.id);
+      if (memory.place.trim().isNotEmpty) {
+        final placeKey = register(
+          memory.place,
+          RelationshipNodeType.place,
+          memory.id,
+        );
+        link(eventKey, placeKey);
+      }
+      for (final person in memory.taggedPeople) {
+        if (person.trim().isEmpty) continue;
+        final personKey = register(
+          person,
+          RelationshipNodeType.person,
+          memory.id,
+        );
+        link(eventKey, personKey);
+      }
+    }
+
+    final idByKey = <String, String>{};
+    final nodes = <RelationshipNode>[];
+    for (final key in order) {
+      final type = types[key]!;
+      final ids = memoryIds[key]!;
+      final id = 'saved_${nodes.length}';
+      idByKey[key] = id;
       nodes.add(
         RelationshipNode(
-          id: 'saved_${nodes.length}',
-          name: name,
+          id: id,
+          name: names[key]!,
           roleOrRelation: type == RelationshipNodeType.person
               ? 'In your memories'
               : type == RelationshipNodeType.place
               ? 'Place'
               : 'Event',
           type: type,
-          memoryCount: linkedIds.length,
-          linkedCount: linkedIds.length,
+          memoryCount: ids.length,
+          linkedCount: ids.length,
           relativePosition: Offset.zero,
-          linkedMemoryIds: linkedIds,
+          linkedMemoryIds: ids,
         ),
       );
     }
 
-    for (final memory in memories) {
-      for (final person in memory.taggedPeople) {
-        addNode(person, RelationshipNodeType.person, [memory.id]);
-      }
-      if (memory.place.isNotEmpty)
-        addNode(memory.place, RelationshipNodeType.place, [memory.id]);
-      addNode(memory.title, RelationshipNodeType.event, [memory.id]);
-    }
-
     _nodes = nodes;
-    _edges = nodes
-        .map(
-          (node) => RelationshipEdge(
-            id: 'saved_edge_${node.id}',
-            sourceNodeId: 'center',
-            targetNodeId: node.id,
-            label: node.roleOrRelation.toLowerCase(),
-          ),
-        )
-        .toList();
+    _edges = [
+      for (final node in nodes)
+        RelationshipEdge(
+          id: 'saved_edge_${node.id}',
+          sourceNodeId: 'center',
+          targetNodeId: node.id,
+          label: node.roleOrRelation.toLowerCase(),
+        ),
+      for (final pair in linkPairs)
+        RelationshipEdge(
+          id: 'link_${idByKey[pair[0]]}_${idByKey[pair[1]]}',
+          sourceNodeId: idByKey[pair[0]]!,
+          targetNodeId: idByKey[pair[1]]!,
+          label: '',
+          isDashed: true,
+        ),
+    ];
   }
 
   /// Adds a new entity node and connects it to the graph

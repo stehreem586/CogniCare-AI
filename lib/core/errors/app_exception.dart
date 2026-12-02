@@ -13,12 +13,9 @@ class AppException implements Exception {
   factory AppException.fromFirebaseException(dynamic exception) {
     if (exception is FirebaseAuthException) {
       switch (exception.code) {
+        // 'user-not-found' shares the generic message so the app does not
+        // reveal which emails are registered.
         case 'user-not-found':
-          return AppException(
-            'No registered user account found with this email address.',
-            code: exception.code,
-            originalException: exception,
-          );
         case 'wrong-password':
         case 'invalid-credential':
           return AppException(
@@ -40,7 +37,7 @@ class AppException implements Exception {
           );
         case 'weak-password':
           return AppException(
-            'Password is too weak. Please use at least 6 characters.',
+            'Password is too weak. Use at least 8 characters with upper-case, lower-case and a number.',
             code: exception.code,
             originalException: exception,
           );

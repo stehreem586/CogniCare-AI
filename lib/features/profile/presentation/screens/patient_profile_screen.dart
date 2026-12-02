@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/email_verification_banner.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_loader.dart';
@@ -126,6 +127,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   ),
                   child: Column(
                     children: [
+                      const EmailVerificationBanner(),
                       ProfileAvatarWidget(
                         name: _profile?.name ?? 'Patient',
                         roleTitle: 'Patient',
@@ -197,6 +199,14 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                             AppRoutes.emergencyContacts,
                             arguments: _profile?.uid,
                           );
+                        },
+                      ),
+                      ProfileMenuItemCard(
+                        icon: Icons.people_outline_rounded,
+                        title: 'Caregiver Access',
+                        subtitle: 'Approve requests and manage who can see your data',
+                        onTap: () {
+                          Navigator.pushNamed(context, AppRoutes.linkRequests);
                         },
                       ),
                       const SizedBox(height: 16),

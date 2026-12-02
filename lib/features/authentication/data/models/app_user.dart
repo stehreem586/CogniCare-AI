@@ -5,6 +5,7 @@ class AppUser {
   final String email;
   final String name;
   final String role;
+  final String? phone;
   final DateTime? createdAt;
 
   const AppUser({
@@ -12,6 +13,7 @@ class AppUser {
     required this.email,
     required this.name,
     required this.role,
+    this.phone,
     this.createdAt,
   });
 
@@ -21,6 +23,7 @@ class AppUser {
       email: map['email'] ?? '',
       name: map['name'] ?? map['displayName'] ?? '',
       role: map['role'] ?? 'patient',
+      phone: map['phone'] ?? map['phoneNumber'],
       createdAt: AppDateUtils.fromTimestamp(map['createdAt']),
     );
   }
@@ -31,6 +34,7 @@ class AppUser {
       'email': email,
       'name': name,
       'role': role,
+      'phone': phone,
       'createdAt': AppDateUtils.toTimestamp(createdAt),
     };
   }
@@ -40,6 +44,7 @@ class AppUser {
     String? email,
     String? name,
     String? role,
+    String? phone,
     DateTime? createdAt,
   }) {
     return AppUser(
@@ -47,6 +52,7 @@ class AppUser {
       email: email ?? this.email,
       name: name ?? this.name,
       role: role ?? this.role,
+      phone: phone ?? this.phone,
       createdAt: createdAt ?? this.createdAt,
     );
   }

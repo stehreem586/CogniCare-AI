@@ -34,13 +34,20 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
     required String name,
     required String role,
+    String? phone,
   }) {
     return _authRemoteDataSource.signUpWithEmail(
       email: email,
       password: password,
       name: name,
       role: role,
+      phone: phone,
     );
+  }
+
+  @override
+  Future<void> sendEmailVerification() {
+    return _authRemoteDataSource.sendEmailVerification();
   }
 
   @override

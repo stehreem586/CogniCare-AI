@@ -30,6 +30,12 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
       userMap['displayName'] = user.name.trim();
       userMap['fullName'] = user.name.trim();
       userMap['role'] = user.role;
+      final phone = user.phone?.trim();
+      if (phone == null || phone.isEmpty) {
+        userMap.remove('phone');
+      } else {
+        userMap['phone'] = phone;
+      }
       userMap['createdAt'] = FieldValue.serverTimestamp();
       userMap['updatedAt'] = FieldValue.serverTimestamp();
 
@@ -62,7 +68,7 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
               .collection(FirestoreConstants.healthProfileSubcollection)
               .doc(FirestoreConstants.healthProfileDocId)
               .set({
-                FirestoreConstants.fieldDementiaStage: 'Mild',
+                FirestoreConstants.fieldDementiaStage: 'Unspecified',
                 FirestoreConstants.fieldMedicalHistory: '',
                 FirestoreConstants.fieldCareNotes: '',
                 FirestoreConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
@@ -88,33 +94,23 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
       if (!doc.exists || doc.data() == null) {
         return null;
       }
-      var appUser = AppUser.fromMap(doc.data()!, doc.id);
-
-      // Self-heal: If user is Maida Fayyaz and role was recorded as 'patient' due to previous route bug
-      if (appUser.name.toLowerCase().contains('maida fayyaz') && appUser.role != 'caregiver') {
-        appUser = appUser.copyWith(role: 'caregiver');
-        try {
-          await _firestore
-              .collection(FirestoreConstants.usersCollection)
-              .doc(appUser.uid)
-              .update({
-                FirestoreConstants.fieldRole: 'caregiver',
-                'updatedAt': FieldValue.serverTimestamp(),
-              });
-        } catch (_) {}
-      }
+      final appUser = AppUser.fromMap(doc.data()!, doc.id);
 
       // Backfill the lookup entry for accounts created before the lookup
-      // collection was introduced. Safely caught to never break user reads.
+      // collection existed. Only writes when it is missing, and never breaks
+      // the user read if it fails.
       try {
-        await _firestore
+        final lookupRef = _firestore
             .collection(FirestoreConstants.userLookupCollection)
-            .doc(appUser.email.trim().toLowerCase())
-            .set({
-              FirestoreConstants.fieldUid: appUser.uid,
-              FirestoreConstants.fieldEmail: appUser.email.trim().toLowerCase(),
-              FirestoreConstants.fieldRole: appUser.role,
-            }, SetOptions(merge: true));
+            .doc(appUser.email.trim().toLowerCase());
+        final lookupSnap = await lookupRef.get();
+        if (!lookupSnap.exists) {
+          await lookupRef.set({
+            FirestoreConstants.fieldUid: appUser.uid,
+            FirestoreConstants.fieldEmail: appUser.email.trim().toLowerCase(),
+            FirestoreConstants.fieldRole: appUser.role,
+          });
+        }
       } catch (e) {
         debugPrint('userLookup backfill non-fatal warning: $e');
       }
@@ -135,11 +131,7 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
 
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
-        final name = (data[FirestoreConstants.fieldName] ?? data['fullName'] ?? data['displayName'] ?? '').toString();
-        var role = data[FirestoreConstants.fieldRole] as String?;
-        if (name.toLowerCase().contains('maida fayyaz')) {
-          role = 'caregiver';
-        }
+        final role = data[FirestoreConstants.fieldRole] as String?;
         return role;
       }
       return null;

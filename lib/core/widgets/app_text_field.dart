@@ -11,6 +11,8 @@ class AppTextField extends StatefulWidget {
   final int maxLines;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onChanged;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
 
   const AppTextField({
     super.key,
@@ -23,6 +25,8 @@ class AppTextField extends StatefulWidget {
     this.maxLines = 1,
     this.validator,
     this.onChanged,
+    this.textInputAction,
+    this.onFieldSubmitted,
   });
 
   @override
@@ -49,6 +53,8 @@ class _AppTextFieldState extends State<AppTextField> {
         maxLines: widget.isPassword ? 1 : widget.maxLines,
         validator: widget.validator,
         onChanged: widget.onChanged,
+        textInputAction: widget.textInputAction,
+        onFieldSubmitted: widget.onFieldSubmitted,
         style: const TextStyle(
           color: AppColors.titleNavy,
           fontSize: 15,

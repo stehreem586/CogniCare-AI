@@ -62,9 +62,14 @@ void main() {
     expect(find.byIcon(Icons.add_rounded), findsNothing);
   });
 
-  testWidgets('patient memory activity supports answer, hint, and skip', (
+  testWidgets('patient memory activity supports answer, hint, and results', (
     tester,
   ) async {
+    // Tall test screen so every list item is built (ListView builds lazily).
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       MaterialApp(
         home: RecallPromptsScreen(
@@ -78,19 +83,28 @@ void main() {
 
     expect(find.text('Who is this?'), findsOneWidget);
     expect(find.text('Do you remember?'), findsOneWidget);
-    expect(find.text('Hint'), findsOneWidget);
-    expect(find.text('Skip'), findsOneWidget);
     expect(find.text('Edit'), findsNothing);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -280));
-    await tester.pump();
-    await tester.tap(find.text('Hint'));
+    await tester.tap(find.text('Who is this?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Who is in this photo?'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Need a hint?'));
+    await tester.tap(find.text('Need a hint?'));
     await tester.pump();
     expect(find.textContaining('Hint:'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Skip'));
-    await tester.tap(find.text('Skip'));
+    await tester.ensureVisible(find.text('Ayesha'));
+    await tester.tap(find.text('Ayesha'));
     await tester.pump();
-    expect(find.textContaining('That is okay.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Confirm'));
+    await tester.tap(find.text('Confirm'));
+    await tester.pump();
+    expect(find.textContaining('Answer: Ayesha'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('See my results'));
+    await tester.tap(find.text('See my results'));
+    await tester.pumpAndSettle();
+    expect(find.text('Try another activity'), findsOneWidget);
   });
 }

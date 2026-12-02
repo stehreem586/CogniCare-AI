@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/email_verification_banner.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_loader.dart';
@@ -115,6 +116,7 @@ class _CaregiverProfileScreenState extends State<CaregiverProfileScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
                   child: Column(
                     children: [
+                      const EmailVerificationBanner(),
                       ProfileAvatarWidget(
                         name: _profile?.name ?? 'Caregiver',
                         roleTitle: 'Caregiver',

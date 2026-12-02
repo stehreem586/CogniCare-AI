@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/constants/firestore_constants.dart';
+import '../../../../core/constants/role_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../models/app_user.dart';
 import 'user_remote_data_source.dart';
@@ -16,7 +17,10 @@ abstract class AuthRemoteDataSource {
     required String password,
     required String name,
     required String role,
+    String? phone,
   });
+
+  Future<void> sendEmailVerification();
 
   Future<void> signOut();
 
@@ -63,58 +67,42 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         throw const AppException('Authentication failed. User is null.');
       }
 
-      var appUser = await _userRemoteDataSource.getUserById(firebaseUser.uid);
-      if (appUser == null) {
-        // Repair accounts that exist in Firebase Auth but whose
-        // Firestore profile was not created.
-        String repairedRole = 'patient';
-        try {
-          final lookupDoc = await FirebaseFirestore.instance
-              .collection(FirestoreConstants.userLookupCollection)
-              .doc(normalizedEmail)
-              .get();
-          if (lookupDoc.exists && lookupDoc.data() != null) {
-            final storedRole = lookupDoc.data()![FirestoreConstants.fieldRole] as String?;
-            if (storedRole != null && storedRole.isNotEmpty) {
-              repairedRole = storedRole;
-            }
+      final appUser = await _userRemoteDataSource.getUserById(firebaseUser.uid);
+      if (appUser != null) return appUser;
+
+      // Repair accounts that exist in Firebase Auth but whose Firestore
+      // profile was never created (e.g. the app was closed during sign-up).
+      // The role chosen at sign-up is recovered from userLookup; when it
+      // cannot be found the safest role (patient) is used.
+      var repairedRole = RoleConstants.patient;
+      try {
+        final lookupDoc = await FirebaseFirestore.instance
+            .collection(FirestoreConstants.userLookupCollection)
+            .doc(normalizedEmail)
+            .get();
+        final data = lookupDoc.data();
+        if (data != null &&
+            data[FirestoreConstants.fieldUid] == firebaseUser.uid) {
+          final storedRole = data[FirestoreConstants.fieldRole] as String?;
+          if (storedRole == RoleConstants.caregiver ||
+              storedRole == RoleConstants.patient) {
+            repairedRole = storedRole!;
           }
-        } catch (_) {}
-
-        final displayName = (firebaseUser.displayName ?? '').trim();
-        if (displayName.toLowerCase().contains('maida fayyaz') ||
-            displayName.toLowerCase().contains('caregiver')) {
-          repairedRole = 'caregiver';
         }
-
-        final repairedUser = AppUser(
-          uid: firebaseUser.uid,
-          email: firebaseUser.email ?? normalizedEmail,
-          name: displayName.isNotEmpty ? displayName : 'Caregiver',
-          role: repairedRole,
-          createdAt: DateTime.now(),
-        );
-        await _userRemoteDataSource.createUserProfile(repairedUser);
-        return repairedUser;
+      } catch (_) {
+        // Lookup is best effort; fall back to the default role.
       }
 
-      // If user is Maida Fayyaz or userLookup indicates caregiver, ensure role is caregiver
-      if ((appUser.name.toLowerCase().contains('maida fayyaz') ||
-              (firebaseUser.displayName ?? '').toLowerCase().contains('maida fayyaz')) &&
-          appUser.role != 'caregiver') {
-        appUser = appUser.copyWith(role: 'caregiver');
-        try {
-          await FirebaseFirestore.instance
-              .collection(FirestoreConstants.usersCollection)
-              .doc(appUser.uid)
-              .update({
-                FirestoreConstants.fieldRole: 'caregiver',
-                'updatedAt': FieldValue.serverTimestamp(),
-              });
-        } catch (_) {}
-      }
-
-      return appUser;
+      final displayName = (firebaseUser.displayName ?? '').trim();
+      final repairedUser = AppUser(
+        uid: firebaseUser.uid,
+        email: firebaseUser.email ?? normalizedEmail,
+        name: displayName.isNotEmpty ? displayName : 'CogniCare User',
+        role: repairedRole,
+        createdAt: DateTime.now(),
+      );
+      await _userRemoteDataSource.createUserProfile(repairedUser);
+      return repairedUser;
     } catch (e) {
       throw AppException.fromFirebaseException(e);
     }
@@ -126,7 +114,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     required String name,
     required String role,
+    String? phone,
   }) async {
+    if (role != RoleConstants.patient && role != RoleConstants.caregiver) {
+      throw const AppException('Invalid account type selected.');
+    }
+
+    User? createdUser;
     try {
       final normalizedEmail = email.trim().toLowerCase();
       final credential = await _firebaseAuth.createUserWithEmailAndPassword(
@@ -138,21 +132,41 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       if (firebaseUser == null) {
         throw const AppException('Account creation failed. User is null.');
       }
-
-      await firebaseUser.updateDisplayName(name.trim());
+      createdUser = firebaseUser;
 
       final appUser = AppUser(
         uid: firebaseUser.uid,
         email: normalizedEmail,
         name: name.trim(),
         role: role,
+        phone: phone?.trim(),
         createdAt: DateTime.now(),
       );
 
-      // Create matching user profile document in Firestore
+      // Create the Firestore profile (including phone) in a single write.
       await _userRemoteDataSource.createUserProfile(appUser);
 
+      // Non-critical steps must never fail the whole sign-up.
+      try {
+        await firebaseUser.updateDisplayName(name.trim());
+        await firebaseUser.sendEmailVerification();
+      } catch (_) {}
+
       return appUser;
+    } catch (e) {
+      // Roll back the half-created account so the email is not left stuck in
+      // Firebase Auth without a profile.
+      try {
+        await createdUser?.delete();
+      } catch (_) {}
+      throw AppException.fromFirebaseException(e);
+    }
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    try {
+      await _firebaseAuth.currentUser?.sendEmailVerification();
     } catch (e) {
       throw AppException.fromFirebaseException(e);
     }

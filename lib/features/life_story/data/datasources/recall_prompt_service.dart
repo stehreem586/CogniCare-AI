@@ -133,6 +133,63 @@ class RecallPromptService {
     return newPrompt;
   }
 
+  /// Removes every prompt (used when loading a different patient).
+  void clear() => _prompts = [];
+
+  /// Replaces the in-memory list with prompts loaded from Firestore.
+  void replaceAll(List<RecallPromptModel> items) => _prompts = [...items];
+
+  /// Builds one prompt for a specific memory (no randomness in the target).
+  RecallPromptModel promptForMemory(MemoryModel memory) {
+    final random = Random();
+    String question;
+    String difficulty = 'Medium';
+    String? target;
+
+    if (memory.taggedPeople.isNotEmpty) {
+      target = memory.taggedPeople.first;
+      question = 'Do you remember who was with you at "${memory.title}"?';
+      difficulty = 'Easy';
+    } else if (memory.place.trim().isNotEmpty) {
+      target = memory.place.trim();
+      question = 'Where did "${memory.title}" take place?';
+    } else {
+      target = null;
+      question = 'What do you remember about "${memory.title}"?';
+    }
+    return RecallPromptModel(
+      id: 'prompt_${memory.id}_${random.nextInt(99999)}',
+      memoryId: memory.id,
+      memoryTitle: memory.title,
+      illustrationKey: memory.illustrationKey,
+      localImagePath: memory.localImagePath,
+      photoBase64: memory.photoBase64,
+      photoUrl: memory.photoUrl,
+      question: question,
+      difficulty: difficulty,
+      scheduledTime: smartScheduleTime,
+      targetEntity: target,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  /// Starter prompts built from the patient's REAL memories (never demo data).
+  List<RecallPromptModel> seedFromMemories(
+    List<MemoryModel> memories, {
+    List<RecallPromptModel> existing = const [],
+    int minCount = 3,
+  }) {
+    final result = [...existing];
+    final used = existing.map((p) => p.memoryId).toSet();
+    for (final memory in memories) {
+      if (result.length >= minCount) break;
+      if (used.contains(memory.id)) continue;
+      result.add(promptForMemory(memory));
+      used.add(memory.id);
+    }
+    return result;
+  }
+
   void updatePrompt(RecallPromptModel prompt) {
     final idx = _prompts.indexWhere((p) => p.id == prompt.id);
     if (idx >= 0) {

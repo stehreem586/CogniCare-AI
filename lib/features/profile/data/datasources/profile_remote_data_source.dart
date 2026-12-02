@@ -67,6 +67,8 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       }
 
       final profileMap = profile.copyWith(uid: targetUid).toMap();
+      // createdAt is set once by the server at sign-up and is never rewritten.
+      profileMap.remove('createdAt');
       profileMap['updatedAt'] = FieldValue.serverTimestamp();
       profileMap['name'] = profile.name.trim();
       profileMap['displayName'] = profile.name.trim();
@@ -82,19 +84,6 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       if (currentAuthUser != null && currentAuthUser.uid == targetUid) {
         try {
           await currentAuthUser.updateDisplayName(profile.name.trim());
-        } catch (_) {}
-      }
-
-      // Also sync name/phone to userLookup collection
-      if (profile.email.isNotEmpty) {
-        try {
-          await _firestore
-              .collection(FirestoreConstants.userLookupCollection)
-              .doc(profile.email.trim().toLowerCase())
-              .set({
-                FirestoreConstants.fieldName: profile.name.trim(),
-                FirestoreConstants.fieldPhone: profile.phone,
-              }, SetOptions(merge: true));
         } catch (_) {}
       }
     } catch (e) {
@@ -113,7 +102,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
           .get();
 
       if (!doc.exists || doc.data() == null) {
-        return const HealthProfile(dementiaStage: 'Mild');
+        return const HealthProfile();
       }
       return HealthProfile.fromMap(doc.data()!);
     } catch (e) {

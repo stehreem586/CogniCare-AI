@@ -67,7 +67,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                         hintText: 'e.g. Daughter / Primary Physician',
                         icon: Icons.people_outline_rounded,
                         controller: relationController,
-                        validator: (v) => Validators.validateRequired(v, 'Relationship'),
+                        validator: Validators.validateRelationship,
                       ),
                       AppTextField(
                         label: 'Phone Number',
