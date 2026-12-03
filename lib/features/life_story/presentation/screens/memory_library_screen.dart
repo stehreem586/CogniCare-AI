@@ -279,12 +279,7 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     // Featured "On this day" memory (e.g. Murree picnic or first memory)
-    final MemoryModel onThisDayMemory = _allMemories.firstWhere(
-      (m) => m.illustrationKey == 'murree_picnic' || m.isFavorite,
-      orElse: () => _allMemories.isNotEmpty
-          ? _allMemories.first
-          : _createPlaceholderMemory(),
-    );
+    final MemoryModel? onThisDayMemory = _pickFeaturedMemory();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -417,7 +412,7 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                           const SizedBox(height: 18),
 
                           // 4. "On this day • 2009" Highlight Card
-                          if (_searchQuery.isEmpty) ...[
+                          if (_searchQuery.isEmpty && onThisDayMemory != null) ...[
                             _buildOnThisDayCard(onThisDayMemory),
                             const SizedBox(height: 18),
                           ],
@@ -559,7 +554,9 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'On this day • ${memory.date.year}',
+                    _isOnThisDay(memory)
+                        ? 'On this day • ${memory.date.year}'
+                        : 'From your memories • ${memory.date.year}',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.8),
                       fontSize: 12.5,
@@ -587,16 +584,23 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
     );
   }
 
-  MemoryModel _createPlaceholderMemory() {
-    return MemoryModel(
-      id: 'placeholder',
-      patientId: 'patient_1',
-      title: 'Family picnic in Murree',
-      date: DateTime(2009, 7, 18),
-      place: 'Murree',
-      era: 'Adulthood',
-      illustrationKey: 'murree_picnic',
-      createdAt: DateTime.now(),
-    );
+  bool _isOnThisDay(MemoryModel memory) {
+    final now = DateTime.now();
+    return memory.date.month == now.month &&
+        memory.date.day == now.day &&
+        memory.date.year < now.year;
+  }
+
+  /// A real memory to highlight: one from this day in an earlier year, then a
+  /// favourite, then the first one. Returns null when there are no memories.
+  MemoryModel? _pickFeaturedMemory() {
+    if (_allMemories.isEmpty) return null;
+    for (final memory in _allMemories) {
+      if (_isOnThisDay(memory)) return memory;
+    }
+    for (final memory in _allMemories) {
+      if (memory.isFavorite) return memory;
+    }
+    return _allMemories.first;
   }
 }

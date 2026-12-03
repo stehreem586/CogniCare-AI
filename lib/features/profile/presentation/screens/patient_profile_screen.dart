@@ -5,6 +5,8 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../../authentication/data/repositories/auth_repository_impl.dart';
+import '../../../../core/utils/snackbar_utils.dart';
+import '../../data/datasources/profile_photo_service.dart';
 import '../../data/models/user_profile.dart';
 import '../../data/repositories/profile_repository_impl.dart';
 import '../widgets/profile_avatar_widget.dart';
@@ -52,6 +54,21 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _savePhoto(String? photoBase64) async {
+    final uid = _profile?.uid;
+    if (uid == null) return;
+    final ok = await ProfilePhotoService.save(uid, photoBase64);
+    if (!mounted) return;
+    if (ok) {
+      SnackbarUtils.showSuccess(context, 'Profile photo saved.');
+    } else {
+      SnackbarUtils.showError(
+        context,
+        'Could not save the photo. Please check your internet connection.',
+      );
     }
   }
 
@@ -131,6 +148,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       ProfileAvatarWidget(
                         name: _profile?.name ?? 'Patient',
                         roleTitle: 'Patient',
+                        initialPhotoBase64: _profile?.photoBase64,
+                        onPhotoChanged: _savePhoto,
                       ),
                       const SizedBox(height: 12),
                       Text(

@@ -15,6 +15,15 @@ class MemoryIllustration extends StatelessWidget {
   final BoxFit fit;
   final BorderRadius? borderRadius;
 
+  static final Map<String, Uint8List> _bytesCache = {};
+
+  static Uint8List _decode(String data) {
+    final cached = _bytesCache[data];
+    if (cached != null) return cached;
+    if (_bytesCache.length >= 40) _bytesCache.remove(_bytesCache.keys.first);
+    return _bytesCache[data] = base64Decode(data);
+  }
+
   const MemoryIllustration({
     super.key,
     this.illustrationKey,
@@ -61,9 +70,10 @@ class MemoryIllustration extends StatelessWidget {
     // 2. Base64 Photo
     else if (photoBase64 != null && photoBase64!.isNotEmpty) {
       try {
-        final bytes = base64Decode(photoBase64!);
+        final bytes = _decode(photoBase64!);
         child = Image.memory(
           bytes,
+          gaplessPlayback: true,
           fit: fit,
           width: width,
           height: height,

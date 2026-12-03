@@ -9,6 +9,8 @@ import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
 import '../widgets/life_story_bottom_bar.dart';
 import '../widgets/memory_card.dart';
+import '../../data/datasources/recall_session_repository.dart';
+import '../../data/datasources/recall_session_service.dart';
 import 'recall_progress_screen.dart';
 import 'recall_session_screen.dart';
 
@@ -37,9 +39,10 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
 
   String _caregiverName = 'Caregiver';
   String _patientName = 'Patient';
-  String _patientDetails = 'Mild-moderate • 74 yrs';
+  String _patientDetails = 'Stage not set';
   String _patientId = '';
-  final int _recallPercentage = 75;
+  /// Average of the latest recall sessions; null until a session is done.
+  int? _recallPercentage;
 
   bool get _isPatientView =>
       widget.readOnly ||
@@ -83,11 +86,6 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
             final p = patients.first;
             _patientName = p.name;
             _patientId = p.uid;
-            final health = await CaregiverRepositoryImpl()
-                .getPatientHealthProfile(patientId: p.uid);
-            if (health != null) {
-              _patientDetails = '${health.dementiaStage} stage';
-            }
           }
         }
       } catch (_) {}
@@ -98,12 +96,34 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
       return;
     }
     final list = await _memoryRepository.getMemories(patientId: _patientId);
+    await _loadPatientSummary();
     if (mounted) {
       setState(() {
         _memories = list;
         _isLoading = false;
       });
     }
+  }
+
+  /// Real dementia stage and recall score for the header card.
+  Future<void> _loadPatientSummary() async {
+    if (Firebase.apps.isEmpty || _patientId.isEmpty) return;
+    try {
+      final health = await CaregiverRepositoryImpl().getPatientHealthProfile(
+        patientId: _patientId,
+      );
+      final stage = health?.dementiaStage ?? 'Unspecified';
+      _patientDetails = stage.isEmpty || stage == 'Unspecified'
+          ? 'Stage not set'
+          : '$stage stage';
+      final sessions = await RecallSessionRepository.fetch(
+        _patientId,
+        limit: 3,
+      );
+      _recallPercentage = sessions.isEmpty
+          ? null
+          : RecallSessionService.averageScore(sessions);
+    } catch (_) {}
   }
 
   void _showMemoryDetail(MemoryModel memory) {
@@ -696,7 +716,9 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '$_recallPercentage%',
+                          _recallPercentage == null
+                              ? '--'
+                              : '$_recallPercentage%',
                           style: const TextStyle(
                             color: Color(0xFF4ADE80),
                             fontSize: 20,
@@ -704,7 +726,9 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                           ),
                         ),
                         Text(
-                          'recall',
+                          _recallPercentage == null
+                              ? 'no sessions yet'
+                              : 'recall',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.75),
                             fontSize: 11,

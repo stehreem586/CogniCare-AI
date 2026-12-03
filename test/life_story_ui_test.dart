@@ -129,7 +129,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('New memory'), findsOneWidget);
-      expect(find.text('AI assist'), findsOneWidget);
+      // No pre-filled demo values: a new memory starts empty.
+      expect(find.text('AI assist'), findsNothing);
+      expect(find.text("Eid at Nani's house"), findsNothing);
       expect(find.text('Childhood'), findsOneWidget);
       expect(find.text('Adulthood'), findsOneWidget);
       expect(find.text('Recent'), findsOneWidget);

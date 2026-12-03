@@ -7,7 +7,7 @@ import '../../data/models/recall_prompt_model.dart';
 import '../../data/models/recall_session_models.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
-import '../widgets/memory_illustration.dart';
+import '../widgets/adaptive_photo.dart';
 
 enum _Stage { menu, loading, empty, question, reveal, result }
 
@@ -234,17 +234,12 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
 
   // ------------------------------------------------------------ question
 
-  Widget _photo(SessionQuestion question) => ClipRRect(
-    borderRadius: BorderRadius.circular(22),
-    child: MemoryIllustration(
-      illustrationKey: question.memory.illustrationKey,
-      localImagePath: question.memory.localImagePath,
-      photoBase64: question.memory.photoBase64,
-      photoUrl: question.memory.photoUrl,
-      height: 220,
-      width: double.infinity,
-      fit: BoxFit.cover,
-    ),
+  Widget _photo(SessionQuestion question) => AdaptivePhoto(
+    illustrationKey: question.memory.illustrationKey,
+    localImagePath: question.memory.localImagePath,
+    photoBase64: question.memory.photoBase64,
+    photoUrl: question.memory.photoUrl,
+    height: 260,
   );
 
   Widget _progressHeader() => Column(
