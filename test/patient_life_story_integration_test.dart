@@ -60,6 +60,11 @@ void main() {
     expect(find.text('My Memories'), findsOneWidget);
     expect(find.text('Family picnic'), findsOneWidget);
     expect(find.byIcon(Icons.add_rounded), findsNothing);
+
+    await tester.tap(find.text('Family picnic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
   });
 
   testWidgets('patient memory activity supports answer, hint, and results', (

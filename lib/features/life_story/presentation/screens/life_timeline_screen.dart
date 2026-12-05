@@ -4,30 +4,77 @@ import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../../caregiver/data/repositories/caregiver_repository_impl.dart';
+import '../../../profile/data/repositories/profile_repository_impl.dart';
+import '../../../profile/domain/repositories/profile_repository.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
 import '../widgets/life_story_bottom_bar.dart';
 import '../widgets/memory_card.dart';
+import '../widgets/memory_detail_actions.dart';
 import '../widgets/timeline_item_card.dart';
 
 /// Screen implementing FE-2: Build a structured memory timeline
 /// (childhood, adulthood, recent events).
 class LifeTimelineScreen extends StatefulWidget {
   final MemoryRepository? memoryRepository;
+  final ProfileRepository? profileRepository;
   final String? patientId;
   final String? patientName;
   final int? patientBirthYear;
+  final DateTime? patientBirthDate;
   final bool readOnly;
 
   const LifeTimelineScreen({
     super.key,
     this.memoryRepository,
+    this.profileRepository,
     this.patientId,
     this.patientName,
     this.patientBirthYear,
+    this.patientBirthDate,
     this.readOnly = false,
   });
+
+  /// Parses stored DOB strings (`YYYY-MM-DD`, `DD/MM/YYYY`, or year-only `YYYY`)
+  /// into an exact [DateTime] and/or birth year.
+  static ({DateTime? date, int? year}) parseBirthInfo(String? raw) {
+    if (raw == null) return (date: null, year: null);
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return (date: null, year: null);
+
+    // Year-only string such as "2003"
+    if (RegExp(r'^\d{4}$').hasMatch(trimmed)) {
+      final y = int.tryParse(trimmed);
+      return (date: null, year: y);
+    }
+
+    final iso = DateTime.tryParse(trimmed);
+    if (iso != null) {
+      return (date: iso, year: iso.year);
+    }
+
+    final slashOrDash = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$')
+        .firstMatch(trimmed);
+    if (slashOrDash != null) {
+      final first = int.parse(slashOrDash.group(1)!);
+      final second = int.parse(slashOrDash.group(2)!);
+      final year = int.parse(slashOrDash.group(3)!);
+      final day = second > 12 ? second : first;
+      final month = second > 12 ? first : second;
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        final parsed = DateTime(year, month, day);
+        return (date: parsed, year: year);
+      }
+      return (date: null, year: year);
+    }
+
+    final yearMatch = RegExp(r'\b(19\d{2}|20\d{2})\b').firstMatch(trimmed);
+    if (yearMatch != null) {
+      return (date: null, year: int.tryParse(yearMatch.group(1)!));
+    }
+    return (date: null, year: null);
+  }
 
   @override
   State<LifeTimelineScreen> createState() => _LifeTimelineScreenState();
@@ -35,12 +82,17 @@ class LifeTimelineScreen extends StatefulWidget {
 
 class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
   late final MemoryRepository _memoryRepository;
+  ProfileRepository? get _profileRepository =>
+      widget.profileRepository ??
+      (Firebase.apps.isNotEmpty ? ProfileRepositoryImpl() : null);
+
   bool _isLoading = true;
   List<MemoryModel> _allMemories = [];
 
   String _patientName = 'Rahim';
   String _patientId = 'patient_rahim_khan';
-  int _patientBirthYear = 1983; // 1989 - 6 = 1983 as in design mockup
+  int? _patientBirthYear;
+  DateTime? _patientBirthDate;
 
   String _selectedEra = 'Childhood';
   final List<String> _eras = const ['Childhood', 'Adulthood', 'Recent'];
@@ -54,16 +106,52 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null) _patientId = widget.patientId!;
-    if (widget.patientName != null) _patientName = widget.patientName!;
-    if (widget.patientBirthYear != null)
-      _patientBirthYear = widget.patientBirthYear!;
+    if (widget.patientId != null && widget.patientId!.trim().isNotEmpty) {
+      _patientId = widget.patientId!;
+    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
+      _patientId =
+          AuthStateService.instance.currentUserProfile?.uid ??
+          AuthStateService.instance.currentFirebaseUser?.uid ??
+          '';
+    }
+    if (widget.patientName != null && widget.patientName!.trim().isNotEmpty) {
+      _patientName = widget.patientName!;
+    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
+      final name =
+          AuthStateService.instance.currentUserProfile?.name ??
+          AuthStateService.instance.currentFirebaseUser?.displayName;
+      if (name != null && name.trim().isNotEmpty) {
+        _patientName = name.trim().split(' ').first;
+      }
+    }
+    if (widget.patientBirthDate != null) {
+      _patientBirthDate = widget.patientBirthDate;
+      _patientBirthYear = widget.patientBirthDate!.year;
+    } else if (widget.patientBirthYear != null) {
+      _patientBirthYear = widget.patientBirthYear;
+    } else if (Firebase.apps.isEmpty && widget.profileRepository == null) {
+      // Deterministic birth year for widget tests without Firebase/profile.
+      _patientBirthYear = 1983;
+    }
 
     _loadData();
   }
 
+  void _applyProfileBirthInfo(String? dob) {
+    if (widget.patientBirthDate != null || widget.patientBirthYear != null) {
+      return;
+    }
+    final parsed = LifeTimelineScreen.parseBirthInfo(dob);
+    if (parsed.date != null || parsed.year != null) {
+      _patientBirthDate = parsed.date;
+      _patientBirthYear = parsed.year;
+    }
+  }
+
   Future<void> _loadData() async {
-    if (Firebase.apps.isNotEmpty && !_isPatientView) {
+    if (Firebase.apps.isNotEmpty &&
+        !_isPatientView &&
+        (widget.patientId == null || widget.patientId!.trim().isEmpty)) {
       try {
         final firebaseUser = AuthStateService.instance.currentFirebaseUser;
         if (firebaseUser != null) {
@@ -73,12 +161,34 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
             final p = patients.first;
             _patientName = p.name.split(' ').first;
             _patientId = p.uid;
+            _applyProfileBirthInfo(p.dateOfBirth);
           }
         }
       } catch (_) {}
     }
 
-    final list = await _memoryRepository.getMemories(patientId: _patientId);
+    if (widget.patientBirthYear == null &&
+        widget.patientBirthDate == null &&
+        _patientId.isNotEmpty) {
+      final profileRepo = _profileRepository;
+      if (profileRepo != null) {
+        try {
+          final profile = await profileRepo.getUserProfile(uid: _patientId);
+          if (profile != null) {
+            if ((widget.patientName == null ||
+                    widget.patientName!.trim().isEmpty) &&
+                profile.name.trim().isNotEmpty) {
+              _patientName = profile.name.trim().split(' ').first;
+            }
+            _applyProfileBirthInfo(profile.dateOfBirth);
+          }
+        } catch (_) {}
+      }
+    }
+
+    final list = _patientId.isEmpty
+        ? const <MemoryModel>[]
+        : await _memoryRepository.getMemories(patientId: _patientId);
     if (mounted) {
       setState(() {
         _allMemories = list;
@@ -128,7 +238,11 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
           maxChildSize: 0.92,
           expand: false,
           builder: (_, scrollController) {
-            final age = memory.date.year - _patientBirthYear;
+            final age = TimelineItemCard.calculateAge(
+              memory.date,
+              birthDate: _patientBirthDate,
+              birthYear: _patientBirthYear,
+            );
             return SingleChildScrollView(
               controller: scrollController,
               padding: const EdgeInsets.all(24),
@@ -173,7 +287,9 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '${memory.date.year} (Age $age)',
+                        age != null
+                            ? '${memory.date.year} (Age $age)'
+                            : '${memory.date.year}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13.5,
@@ -304,6 +420,29 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                       ),
                     ),
                   ],
+                  if (!_isPatientView) ...[
+                    const SizedBox(height: 22),
+                    MemoryDetailActions(
+                      memory: memory,
+                      patientId: _patientId,
+                      memoryRepository: _memoryRepository,
+                      onEdited: (updated) {
+                        setState(() {
+                          final idx = _allMemories.indexWhere(
+                            (m) => m.id == updated.id,
+                          );
+                          if (idx >= 0) {
+                            _allMemories[idx] = updated;
+                          }
+                        });
+                      },
+                      onDeleted: () {
+                        setState(() {
+                          _allMemories.removeWhere((m) => m.id == memory.id);
+                        });
+                      },
+                    ),
+                  ],
                 ],
               ),
             );
@@ -358,7 +497,42 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                                 isFirst: isFirst,
                                 isLast: isLast,
                                 patientBirthYear: _patientBirthYear,
+                                patientBirthDate: _patientBirthDate,
                                 onTap: () => _showMemoryDetail(memory),
+                                onEdit: _isPatientView
+                                    ? null
+                                    : () => MemoryDetailActions.editMemory(
+                                          context,
+                                          memory: memory,
+                                          patientId: _patientId,
+                                          memoryRepository: _memoryRepository,
+                                          onEdited: (updated) {
+                                            setState(() {
+                                              final idx = _allMemories
+                                                  .indexWhere(
+                                                    (m) => m.id == updated.id,
+                                                  );
+                                              if (idx >= 0) {
+                                                _allMemories[idx] = updated;
+                                              }
+                                            });
+                                          },
+                                        ),
+                                onDelete: _isPatientView
+                                    ? null
+                                    : () => MemoryDetailActions.deleteMemory(
+                                          context,
+                                          memory: memory,
+                                          patientId: _patientId,
+                                          memoryRepository: _memoryRepository,
+                                          onDeleted: () {
+                                            setState(() {
+                                              _allMemories.removeWhere(
+                                                (m) => m.id == memory.id,
+                                              );
+                                            });
+                                          },
+                                        ),
                               );
                             }, childCount: filteredMemories.length),
                           ),

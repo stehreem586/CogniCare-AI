@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../data/models/memory_model.dart';
+import 'memory_detail_actions.dart';
 import 'memory_illustration.dart';
 
 class MemoryCard extends StatelessWidget {
   final MemoryModel memory;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
   final double? width;
   final double? height;
   final bool showDate;
@@ -13,6 +16,8 @@ class MemoryCard extends StatelessWidget {
     super.key,
     required this.memory,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
     this.width,
     this.height,
     this.showDate = false,
@@ -110,6 +115,16 @@ class MemoryCard extends StatelessWidget {
                     ],
                   ),
                 ),
+
+                if (onEdit != null || onDelete != null)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: MemoryCardActionOverlay(
+                      onEdit: onEdit,
+                      onDelete: onDelete,
+                    ),
+                  ),
               ],
             ),
           ),

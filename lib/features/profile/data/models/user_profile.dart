@@ -9,6 +9,9 @@ class UserProfile {
   final String? dateOfBirth;
   final DateTime? createdAt;
 
+  /// Compressed profile picture (base64 JPEG) stored in the user document.
+  final String? photoBase64;
+
   const UserProfile({
     required this.uid,
     required this.role,
@@ -17,6 +20,7 @@ class UserProfile {
     this.phone,
     this.dateOfBirth,
     this.createdAt,
+    this.photoBase64,
   });
 
   factory UserProfile.fromMap(Map<String, dynamic> map, [String? docId]) {
@@ -28,6 +32,7 @@ class UserProfile {
       phone: map['phone'] ?? map['phoneNumber'],
       dateOfBirth: map['dateOfBirth'],
       createdAt: AppDateUtils.fromTimestamp(map['createdAt']),
+      photoBase64: map['photoBase64'] as String?,
     );
   }
 
@@ -40,6 +45,8 @@ class UserProfile {
       'phone': phone,
       'dateOfBirth': dateOfBirth,
       'createdAt': AppDateUtils.toTimestamp(createdAt),
+      // Only written when present, so saving a profile never erases the photo.
+      if (photoBase64 != null) 'photoBase64': photoBase64,
     };
   }
 
@@ -51,6 +58,7 @@ class UserProfile {
     String? phone,
     String? dateOfBirth,
     DateTime? createdAt,
+    String? photoBase64,
   }) {
     return UserProfile(
       uid: uid ?? this.uid,
@@ -60,6 +68,7 @@ class UserProfile {
       phone: phone ?? this.phone,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       createdAt: createdAt ?? this.createdAt,
+      photoBase64: photoBase64 ?? this.photoBase64,
     );
   }
 }

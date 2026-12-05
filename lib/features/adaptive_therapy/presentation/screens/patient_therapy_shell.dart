@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/routes.dart';
 
 import '../../data/mock_therapy_data.dart';
 import '../theme/therapy_colors.dart';
@@ -72,6 +73,14 @@ class _PatientTherapyShellState extends State<PatientTherapyShell> {
       _MoreTab(
         onTypes: () => _go(TherapyRouteNames.types),
         onWellness: () => _go(TherapyRouteNames.wellness),
+        onMemoryActivities: () => Navigator.of(context).pushNamed(
+          AppRoutes.recallPrompts,
+          arguments: const {'readOnly': true},
+        ),
+        onLifeStory: () => Navigator.of(context).pushNamed(
+          AppRoutes.lifeStoryHub,
+          arguments: const {'readOnly': true},
+        ),
       ),
     ];
 
@@ -82,10 +91,17 @@ class _PatientTherapyShellState extends State<PatientTherapyShell> {
 }
 
 class _MoreTab extends StatelessWidget {
-  const _MoreTab({required this.onTypes, required this.onWellness});
+  const _MoreTab({
+    required this.onTypes,
+    required this.onWellness,
+    required this.onMemoryActivities,
+    required this.onLifeStory,
+  });
 
   final VoidCallback onTypes;
   final VoidCallback onWellness;
+  final VoidCallback onMemoryActivities;
+  final VoidCallback onLifeStory;
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +149,48 @@ class _MoreTab extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Wellness tips',
+                    style: TextStyle(
+                      color: TherapyColors.navy,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: TherapyColors.muted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          TherapyCard(
+            onTap: onMemoryActivities,
+            child: const Row(
+              children: [
+                TherapyIconBubble(kind: TherapyIconKind.mindfulness),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Memory activities',
+                    style: TextStyle(
+                      color: TherapyColors.navy,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: TherapyColors.muted),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          TherapyCard(
+            onTap: onLifeStory,
+            child: const Row(
+              children: [
+                TherapyIconBubble(kind: TherapyIconKind.leaf),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'My life story',
                     style: TextStyle(
                       color: TherapyColors.navy,
                       fontWeight: FontWeight.w700,

@@ -1,13 +1,16 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../services/auth_state_service.dart';
 import '../../data/datasources/recall_session_repository.dart';
 import '../../data/datasources/recall_session_service.dart';
+import '../../data/models/memory_model.dart';
 import '../../data/models/recall_prompt_model.dart';
 import '../../data/models/recall_session_models.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
-import '../widgets/memory_illustration.dart';
+import '../widgets/adaptive_photo.dart';
 
 enum _Stage { menu, loading, empty, question, reveal, result }
 
@@ -33,6 +36,13 @@ class RecallSessionScreen extends StatefulWidget {
 class _RecallSessionScreenState extends State<RecallSessionScreen> {
   late final MemoryRepository _repository =
       widget.memoryRepository ?? MemoryRepositoryImpl();
+  late final String _patientId = widget.patientId.trim().isNotEmpty
+      ? widget.patientId.trim()
+      : (Firebase.apps.isNotEmpty
+            ? (AuthStateService.instance.currentUserProfile?.uid ??
+                  AuthStateService.instance.currentFirebaseUser?.uid ??
+                  '')
+            : '');
 
   final List<QuestionOutcome> _outcomes = [];
   List<SessionQuestion> _questions = [];
@@ -41,12 +51,27 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
   RecallSessionResult? _result;
   _Stage _stage = _Stage.menu;
   int _index = 0;
+  int _sentPromptCount = 0;
   String? _selected;
   String? _selfReport;
   bool _usedHint = false;
   bool? _saved;
 
   SessionQuestion get _question => _questions[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSentPromptCount();
+  }
+
+  Future<void> _loadSentPromptCount() async {
+    if (Firebase.apps.isEmpty || _patientId.isEmpty) return;
+    final sent = await RecallPromptRepository.fetchSent(_patientId);
+    if (mounted) {
+      setState(() => _sentPromptCount = sent.length);
+    }
+  }
 
   void _resetQuestion() {
     _selected = null;
@@ -59,9 +84,12 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
       _mode = mode;
       _stage = _Stage.loading;
     });
-    final memories = await _repository.getMemories(patientId: widget.patientId);
-    final sent = mode == RecallSessionMode.doYouRemember
-        ? await RecallPromptRepository.fetchSent(widget.patientId)
+    final memories = _patientId.isEmpty
+        ? const <MemoryModel>[]
+        : await _repository.getMemories(patientId: _patientId);
+    final sent =
+        mode == RecallSessionMode.doYouRemember && _patientId.isNotEmpty
+        ? await RecallPromptRepository.fetchSent(_patientId)
         : <RecallPromptModel>[];
     final questions = RecallSessionService.build(
       mode: mode,
@@ -114,7 +142,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
     }
     final result = RecallSessionResult(
       id: 'rs-${DateTime.now().microsecondsSinceEpoch}',
-      patientId: widget.patientId,
+      patientId: _patientId,
       mode: _mode,
       startedAt: _startedAt,
       completedAt: DateTime.now(),
@@ -190,7 +218,9 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
         const SizedBox(height: 16),
         _ModeCard(
           title: 'Do you remember?',
-          subtitle: 'Revisit special places and moments',
+          subtitle: _sentPromptCount > 0
+              ? 'Revisit special places and moments • $_sentPromptCount from caregiver'
+              : 'Revisit special places and moments',
           icon: Icons.photo_album_rounded,
           colors: const [Color(0xFF48BB78), Color(0xFF1DB978)],
           onTap: () => _start(RecallSessionMode.doYouRemember),
@@ -234,17 +264,12 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
 
   // ------------------------------------------------------------ question
 
-  Widget _photo(SessionQuestion question) => ClipRRect(
-    borderRadius: BorderRadius.circular(22),
-    child: MemoryIllustration(
-      illustrationKey: question.memory.illustrationKey,
-      localImagePath: question.memory.localImagePath,
-      photoBase64: question.memory.photoBase64,
-      photoUrl: question.memory.photoUrl,
-      height: 220,
-      width: double.infinity,
-      fit: BoxFit.cover,
-    ),
+  Widget _photo(SessionQuestion question) => AdaptivePhoto(
+    illustrationKey: question.memory.illustrationKey,
+    localImagePath: question.memory.localImagePath,
+    photoBase64: question.memory.photoBase64,
+    photoUrl: question.memory.photoUrl,
+    height: 260,
   );
 
   Widget _progressHeader() => Column(

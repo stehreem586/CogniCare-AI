@@ -3,20 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/image_compressor.dart';
 import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
-import '../widgets/memory_illustration.dart';
+import '../widgets/adaptive_photo.dart';
 import '../widgets/people_tag_dialog.dart';
-import '../widgets/voice_memo_widget.dart';
 
 class NewMemoryScreen extends StatefulWidget {
   final MemoryRepository? memoryRepository;
   final String? patientId;
+  final MemoryModel? existingMemory;
 
-  const NewMemoryScreen({super.key, this.memoryRepository, this.patientId});
+  const NewMemoryScreen({
+    super.key,
+    this.memoryRepository,
+    this.patientId,
+    this.existingMemory,
+  });
 
   @override
   State<NewMemoryScreen> createState() => _NewMemoryScreenState();
@@ -29,24 +35,36 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _placeController;
 
-  DateTime _selectedDate = DateTime(1998, 4, 14);
+  DateTime _selectedDate = DateTime.now();
   String _selectedEra = 'Childhood';
-  List<String> _taggedPeople = ['Ayesha', 'Nani'];
-  String? _illustrationKey = 'eid_house';
-  String? _pickedImagePath;
-  int _audioDurationSeconds = 24;
+  List<String> _taggedPeople = [];
+  String? _illustrationKey = 'murree_picnic';
+  /// Compressed photo (base64 JPEG) that is stored in Firestore with the memory.
+  String? _photoBase64;
+  String? _photoInfo;
+  bool _isProcessingPhoto = false;
   bool _isSaving = false;
 
   final ImagePicker _picker = ImagePicker();
 
   final List<String> _eras = const ['Childhood', 'Adulthood', 'Recent'];
 
+  bool get _isEditing => widget.existingMemory != null;
+
   @override
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    _titleController = TextEditingController(text: "Eid at Nani's house");
-    _placeController = TextEditingController(text: 'Lahore');
+    final existing = widget.existingMemory;
+    _titleController = TextEditingController(text: existing?.title ?? '');
+    _placeController = TextEditingController(text: existing?.place ?? '');
+    if (existing != null) {
+      _selectedDate = existing.date;
+      _selectedEra = _eras.contains(existing.era) ? existing.era : 'Childhood';
+      _taggedPeople = List<String>.from(existing.taggedPeople);
+      _illustrationKey = existing.illustrationKey;
+      _photoBase64 = existing.photoBase64;
+    }
   }
 
   @override
@@ -75,13 +93,21 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       );
 
       if (image != null) {
+        setState(() => _isProcessingPhoto = true);
+        final original = await image.readAsBytes();
+        final compressed = await ImageCompressor.compressMemoryPhoto(original);
+        if (!mounted) return;
         setState(() {
-          _pickedImagePath = image.path;
-          _illustrationKey = null; // Use real photo
+          _photoBase64 = compressed.base64;
+          _photoInfo =
+              'Photo compressed to ${compressed.sizeLabel} (${compressed.width}x${compressed.height})';
+          _illustrationKey = null; // Use the real photo
+          _isProcessingPhoto = false;
         });
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isProcessingPhoto = false);
         SnackbarUtils.showError(context, 'Failed to pick image: $e');
       }
     }
@@ -186,7 +212,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
   }
 
   Widget _buildPresetChip(String label, String key) {
-    final isSelected = _illustrationKey == key && _pickedImagePath == null;
+    final isSelected = _illustrationKey == key && _photoBase64 == null;
     return ChoiceChip(
       label: Text(label),
       selected: isSelected,
@@ -200,7 +226,8 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
         if (val) {
           setState(() {
             _illustrationKey = key;
-            _pickedImagePath = null;
+            _photoBase64 = null;
+            _photoInfo = null;
           });
           Navigator.pop(context);
         }
@@ -248,25 +275,13 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
     }
   }
 
-  void _applyAiSuggestions() {
-    setState(() {
-      _titleController.text = "Eid at Nani's house";
-      _placeController.text = 'Lahore';
-      _selectedDate = DateTime(1998, 4, 14);
-      _selectedEra = 'Childhood';
-      if (!_taggedPeople.contains('Ayesha')) _taggedPeople.add('Ayesha');
-      if (!_taggedPeople.contains('Nani')) _taggedPeople.add('Nani');
-    });
-
-    SnackbarUtils.showSuccess(
-      context,
-      '✨ AI suggested tags applied: Eid, Lahore, Nani, 1998',
-    );
-  }
-
   Future<void> _handleSaveMemory() async {
     if (_titleController.text.trim().isEmpty) {
       SnackbarUtils.showError(context, 'Please enter a title for the memory.');
+      return;
+    }
+    if (_isProcessingPhoto) {
+      SnackbarUtils.showInfo(context, 'Please wait, the photo is being compressed.');
       return;
     }
 
@@ -274,8 +289,10 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       _isSaving = true;
     });
 
+    final existing = widget.existingMemory;
     final targetPatientId =
         widget.patientId ??
+        existing?.patientId ??
         (Firebase.apps.isNotEmpty
             ? AuthStateService.instance.currentUserProfile?.uid
             : null) ??
@@ -285,28 +302,40 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
         (Firebase.apps.isNotEmpty
             ? AuthStateService.instance.currentFirebaseUser?.uid
             : null) ??
-        'caregiver_1';
+        (existing?.caregiverId.isNotEmpty == true
+            ? existing!.caregiverId
+            : 'caregiver_1');
 
-    final newMemory = MemoryModel(
-      id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+    final memoryToSave = MemoryModel(
+      id: existing?.id ?? 'mem_${DateTime.now().millisecondsSinceEpoch}',
       patientId: targetPatientId,
       caregiverId: caregiverId,
       title: _titleController.text.trim(),
       date: _selectedDate,
-      place: _placeController.text.trim().isNotEmpty
-          ? _placeController.text.trim()
-          : 'Lahore',
+      place: _placeController.text.trim(),
       era: _selectedEra,
       illustrationKey: _illustrationKey,
-      localImagePath: _pickedImagePath,
+      photoBase64: _photoBase64,
+      localImagePath: _photoBase64 == null && _illustrationKey == null
+          ? existing?.localImagePath
+          : null,
+      photoUrl: _photoBase64 == null && _illustrationKey == null
+          ? existing?.photoUrl
+          : null,
       taggedPeople: _taggedPeople,
-      audioDurationSeconds: _audioDurationSeconds,
-      aiSuggestions: const ['Eid', 'Lahore', 'Nani', '1998'],
-      createdAt: DateTime.now(),
+      audioPath: existing?.audioPath,
+      audioDurationSeconds: existing?.audioDurationSeconds ?? 0,
+      aiSuggestions: existing?.aiSuggestions ?? const [],
+      createdAt: existing?.createdAt ?? DateTime.now(),
+      isFavorite: existing?.isFavorite ?? false,
     );
 
     try {
-      await _memoryRepository.addMemory(memory: newMemory);
+      if (_isEditing) {
+        await _memoryRepository.updateMemory(memory: memoryToSave);
+      } else {
+        await _memoryRepository.addMemory(memory: memoryToSave);
+      }
 
       if (!mounted) return;
       setState(() {
@@ -315,11 +344,19 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
 
       SnackbarUtils.showSuccess(
         context,
-        'Memory saved successfully to life story!',
+        _isEditing
+            ? 'Memory updated successfully!'
+            : 'Memory saved successfully to life story!',
       );
 
-      // Pop and return true or push library
-      Navigator.of(context).pushReplacementNamed(AppRoutes.memoryLibrary);
+      if (_isEditing) {
+        Navigator.of(context).pop(memoryToSave);
+      } else {
+        Navigator.of(context).pushReplacementNamed(
+          AppRoutes.memoryLibrary,
+          arguments: {'patientId': targetPatientId},
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -357,59 +394,14 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
-          'New memory',
-          style: TextStyle(
+        title: Text(
+          _isEditing ? 'Edit memory' : 'New memory',
+          style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
             color: AppColors.titleNavy,
           ),
         ),
-        actions: [
-          // AI Assist Pill Button
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: InkWell(
-                onTap: _applyAiSuggestions,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFFC8E6C9),
-                      width: 1.0,
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 14,
-                        color: Color(0xFF2E7D32),
-                      ),
-                      SizedBox(width: 4),
-                      Text(
-                        'AI assist',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF2E7D32),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -424,11 +416,6 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                 _buildPhotoPreviewCard(),
 
                 const SizedBox(height: 14),
-
-                // 2. AI Suggestions Banner
-                _buildAiSuggestionBanner(),
-
-                const SizedBox(height: 16),
 
                 // 3. Title Input Field
                 _buildTitleField(),
@@ -449,14 +436,6 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                 _buildPeopleTagRow(),
 
                 const SizedBox(height: 16),
-
-                // 7. Voice Memo Recorder Row
-                VoiceMemoWidget(
-                  initialDurationSeconds: _audioDurationSeconds,
-                  onDurationChanged: (val) {
-                    _audioDurationSeconds = val;
-                  },
-                ),
 
                 const SizedBox(height: 28),
 
@@ -486,9 +465,9 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Save memory',
-                            style: TextStyle(
+                        : Text(
+                            _isEditing ? 'Update memory' : 'Save memory',
+                            style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.1,
@@ -509,7 +488,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
   Widget _buildPhotoPreviewCard() {
     return Container(
       width: double.infinity,
-      height: 215,
+      height: 260,
       decoration: BoxDecoration(
         color: const Color(0xFF0D2847),
         borderRadius: BorderRadius.circular(22),
@@ -527,11 +506,40 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
           fit: StackFit.expand,
           children: [
             // Image / Illustrated Scene
-            MemoryIllustration(
+            AdaptivePhoto(
               illustrationKey: _illustrationKey,
-              localImagePath: _pickedImagePath,
-              fit: BoxFit.cover,
+              photoBase64: _photoBase64,
+              height: 260,
+              borderRadius: 22,
             ),
+
+            if (_isProcessingPhoto)
+              Container(
+                color: Colors.black.withValues(alpha: 0.45),
+                child: const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+              ),
+
+            if (_photoInfo != null && !_isProcessingPhoto)
+              Positioned(
+                left: 14,
+                bottom: 14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    _photoInfo!,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ),
+              ),
 
             // Change Photo Button at Bottom-Right
             Positioned(
@@ -580,37 +588,6 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
     );
   }
 
-  Widget _buildAiSuggestionBanner() {
-    return GestureDetector(
-      onTap: _applyAiSuggestions,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE8F8F0),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFC8E6C9), width: 1.0),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.auto_awesome, size: 16, color: Color(0xFF2E7D32)),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'AI suggests: Eid • Lahore • Nani • 1998',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1B5E20),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTitleField() {
     return Container(
       decoration: BoxDecoration(
@@ -637,7 +614,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                 ),
-                hintText: 'Eid at Nani\'s house',
+                hintText: 'e.g. Family picnic',
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
@@ -736,7 +713,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                       ),
-                      hintText: 'Lahore',
+                      hintText: 'e.g. Murree',
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,

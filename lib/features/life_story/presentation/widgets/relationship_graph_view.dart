@@ -7,6 +7,7 @@ class RelationshipGraphView extends StatefulWidget {
   final List<RelationshipNode> nodes;
   final List<RelationshipEdge> edges;
   final RelationshipNode? selectedNode;
+  final String patientName;
   final ValueChanged<RelationshipNode> onNodeSelected;
   final VoidCallback? onCenterNodeSelected;
   final bool animate;
@@ -16,6 +17,7 @@ class RelationshipGraphView extends StatefulWidget {
     required this.nodes,
     required this.edges,
     this.selectedNode,
+    this.patientName = 'Patient',
     required this.onNodeSelected,
     this.onCenterNodeSelected,
     this.animate = true,
@@ -55,8 +57,8 @@ class _RelationshipGraphViewState extends State<RelationshipGraphView>
   }
 
   void _handleTap(Offset localPosition, Size size) {
-    final center = Offset(size.width * 0.5, size.height * 0.44);
-    final graphRadius = min(size.width * 0.46, size.height * 0.38);
+    final center = Offset(size.width * 0.5, size.height * 0.48);
+    final graphRadius = min(size.width * 0.40, size.height * 0.39);
 
     // Check tap on outer nodes
     for (final node in widget.nodes) {
@@ -91,22 +93,28 @@ class _RelationshipGraphViewState extends State<RelationshipGraphView>
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
 
-        return GestureDetector(
-          onTapUp: (details) => _handleTap(details.localPosition, size),
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedBuilder(
-            animation: _pulseAnimation,
-            builder: (context, child) {
-              return CustomPaint(
-                size: size,
-                painter: RelationshipGraphPainter(
-                  nodes: widget.nodes,
-                  edges: widget.edges,
-                  selectedNode: widget.selectedNode,
-                  animationProgress: 0.8 + (_pulseAnimation.value * 0.3),
-                ),
-              );
-            },
+        return InteractiveViewer(
+          minScale: 0.75,
+          maxScale: 2.5,
+          boundaryMargin: const EdgeInsets.all(60),
+          child: GestureDetector(
+            onTapUp: (details) => _handleTap(details.localPosition, size),
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedBuilder(
+              animation: _pulseAnimation,
+              builder: (context, child) {
+                return CustomPaint(
+                  size: size,
+                  painter: RelationshipGraphPainter(
+                    nodes: widget.nodes,
+                    edges: widget.edges,
+                    selectedNode: widget.selectedNode,
+                    patientName: widget.patientName,
+                    animationProgress: 0.8 + (_pulseAnimation.value * 0.3),
+                  ),
+                );
+              },
+            ),
           ),
         );
       },

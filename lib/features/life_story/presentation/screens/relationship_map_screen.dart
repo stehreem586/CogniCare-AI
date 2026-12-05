@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
+import '../../../caregiver/data/repositories/caregiver_repository_impl.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/models/relationship_node_model.dart';
 import '../../data/datasources/relationship_graph_service.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
+import '../widgets/adaptive_photo.dart';
 import '../widgets/add_relationship_dialog.dart';
 import '../widgets/relationship_graph_view.dart';
-import '../widgets/memory_card.dart';
 
 /// Screen implementing FE-3: Link people, places, and events
 /// using a memory relationship graph.
@@ -56,8 +57,24 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null) _patientId = widget.patientId!;
-    if (widget.patientName != null) _patientName = widget.patientName!;
+    if (widget.patientId != null && widget.patientId!.trim().isNotEmpty) {
+      _patientId = widget.patientId!;
+    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
+      _patientId =
+          AuthStateService.instance.currentUserProfile?.uid ??
+          AuthStateService.instance.currentFirebaseUser?.uid ??
+          '';
+    }
+    if (widget.patientName != null && widget.patientName!.trim().isNotEmpty) {
+      _patientName = widget.patientName!;
+    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
+      final name =
+          AuthStateService.instance.currentUserProfile?.name ??
+          AuthStateService.instance.currentFirebaseUser?.displayName;
+      if (name != null && name.trim().isNotEmpty) {
+        _patientName = name.trim();
+      }
+    }
 
     // The demo graph is only for widget tests (no Firebase). In the real app
     // the graph is always built from the patient's saved memories.
@@ -78,7 +95,25 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   }
 
   Future<void> _loadMemories() async {
-    final list = await _memoryRepository.getMemories(patientId: _patientId);
+    if (Firebase.apps.isNotEmpty &&
+        !_isPatientView &&
+        (widget.patientId == null || widget.patientId!.trim().isEmpty)) {
+      try {
+        final firebaseUser = AuthStateService.instance.currentFirebaseUser;
+        if (firebaseUser != null) {
+          final patients = await CaregiverRepositoryImpl()
+              .getLinkedPatientProfiles(caregiverId: firebaseUser.uid);
+          if (patients.isNotEmpty) {
+            _patientId = patients.first.uid;
+            _patientName = patients.first.name;
+          }
+        }
+      } catch (_) {}
+    }
+
+    final list = _patientId.isEmpty
+        ? const <MemoryModel>[]
+        : await _memoryRepository.getMemories(patientId: _patientId);
     if (mounted) {
       setState(() {
         _allMemories = list;
@@ -100,14 +135,27 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   }
 
   void _onCenterNodeSelected() {
+    setState(() => _selectedNode = null);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '$_patientName is the focal patient of this relationship map.',
+          'Showing all connections for $_patientName.',
         ),
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  List<RelationshipNode> _connectedNodesFor(RelationshipNode node) {
+    final connectedIds = <String>{};
+    for (final edge in _edges) {
+      if (edge.sourceNodeId == node.id && edge.targetNodeId != 'center') {
+        connectedIds.add(edge.targetNodeId);
+      } else if (edge.targetNodeId == node.id && edge.sourceNodeId != 'center') {
+        connectedIds.add(edge.sourceNodeId);
+      }
+    }
+    return _nodes.where((n) => connectedIds.contains(n.id)).toList();
   }
 
   void _openAddRelationshipSheet() {
@@ -118,7 +166,34 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
       builder: (ctx) {
         return AddRelationshipDialog(
           availableMemories: _allMemories,
-          onAdd: (name, relation, type, linkedIds) {
+          onAdd: (name, relation, type, linkedIds) async {
+            if (linkedIds.isNotEmpty) {
+              final memIdx = _allMemories.indexWhere(
+                (m) => m.id == linkedIds.first,
+              );
+              if (memIdx >= 0) {
+                final existing = _allMemories[memIdx];
+                MemoryModel? updated;
+                if (type == RelationshipNodeType.person &&
+                    !existing.taggedPeople.any(
+                      (p) => p.trim().toLowerCase() == name.toLowerCase(),
+                    )) {
+                  updated = existing.copyWith(
+                    taggedPeople: [...existing.taggedPeople, name],
+                  );
+                } else if (type == RelationshipNodeType.place &&
+                    existing.place.trim().isEmpty) {
+                  updated = existing.copyWith(place: name);
+                }
+                if (updated != null) {
+                  try {
+                    await _memoryRepository.updateMemory(memory: updated);
+                    _allMemories[memIdx] = updated;
+                  } catch (_) {}
+                }
+              }
+            }
+
             final newNode = _graphService.addNode(
               name: name,
               relation: relation,
@@ -126,6 +201,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
               linkedMemoryIds: linkedIds,
             );
 
+            if (!mounted) return;
             setState(() {
               _nodes = _graphService.nodes;
               _edges = _graphService.edges;
@@ -158,9 +234,9 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
       ),
       builder: (ctx) {
         return DraggableScrollableSheet(
-          initialChildSize: 0.65,
-          minChildSize: 0.45,
-          maxChildSize: 0.9,
+          initialChildSize: 0.80,
+          minChildSize: 0.50,
+          maxChildSize: 0.94,
           expand: false,
           builder: (_, scrollController) {
             return Padding(
@@ -257,22 +333,77 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                                 const SizedBox(height: 14),
                             itemBuilder: (context, index) {
                               final mem = linkedMemories[index];
-                              return SizedBox(
-                                height: 130,
-                                child: MemoryCard(
-                                  memory: mem,
-                                  showDate: true,
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Selected "${mem.title}"',
-                                        ),
-                                        duration: const Duration(seconds: 1),
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Selected "${mem.title}"'),
+                                      duration: const Duration(seconds: 1),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AdaptivePhoto(
+                                        illustrationKey: mem.illustrationKey,
+                                        localImagePath: mem.localImagePath,
+                                        photoBase64: mem.photoBase64,
+                                        photoUrl: mem.photoUrl,
+                                        height: 250,
+                                        borderRadius: 0,
                                       ),
-                                    );
-                                  },
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          14,
+                                          12,
+                                          14,
+                                          14,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              mem.title,
+                                              style: const TextStyle(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.titleNavy,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              [
+                                                '${mem.date.year}',
+                                                if (mem.place.trim().isNotEmpty)
+                                                  mem.place.trim(),
+                                                if (mem.taggedPeople.isNotEmpty)
+                                                  mem.taggedPeople.join(', '),
+                                              ].join(' • '),
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: Color(0xFF64748B),
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },
@@ -313,18 +444,50 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                     ? const Center(
                         child: CircularProgressIndicator(color: Colors.white),
                       )
+                    : _nodes.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.hub_outlined,
+                                size: 64,
+                                color: Color(0xFF93C5FD),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                _isPatientView
+                                    ? 'Your relationship map will appear once your caregiver adds memories.'
+                                    : 'No memories yet. Add memories with people and places to generate the relationship map.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
                     : RelationshipGraphView(
                         nodes: _nodes,
                         edges: _edges,
                         selectedNode: _selectedNode,
+                        patientName: _patientName,
                         onNodeSelected: _onNodeSelected,
                         onCenterNodeSelected: _onCenterNodeSelected,
                         animate: widget.animate,
                       ),
               ),
 
-              // 3. Bottom Entity Details Card & Legend Bar
-              if (_selectedNode != null) _buildBottomCard(_selectedNode!),
+              // 3. Bottom Entity Details Card (or Legend Bar when showing all)
+              if (_selectedNode != null)
+                _buildBottomCard(_selectedNode!)
+              else if (_nodes.isNotEmpty)
+                _buildOverviewFooter(),
             ],
           ),
         ),
@@ -341,9 +504,14 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
           // Back button to easily return to Life Story Hub
           GestureDetector(
             onTap: () {
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRoutes.lifeStoryHub);
+              Navigator.of(context).pushReplacementNamed(
+                AppRoutes.lifeStoryHub,
+                arguments: {
+                  'patientId': _patientId,
+                  'patientName': _patientName,
+                  'readOnly': _isPatientView,
+                },
+              );
             },
             behavior: HitTestBehavior.opaque,
             child: Container(
@@ -387,21 +555,45 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
               ],
             ),
           ),
+          if (_selectedNode != null && _nodes.isNotEmpty)
+            GestureDetector(
+              onTap: () => setState(() => _selectedNode = null),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: const Text(
+                  'Show all',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 
   Widget _buildBottomCard(RelationshipNode node) {
-    // Subtitle formatting: "14 memories • 3 places" as in design
-    String subtitle;
-    if (node.type == RelationshipNodeType.person) {
-      subtitle = '${node.memoryCount} memories • ${node.linkedCount} places';
-    } else if (node.type == RelationshipNodeType.place) {
-      subtitle = '${node.memoryCount} memories • ${node.linkedCount} people';
-    } else {
-      subtitle = '${node.memoryCount} memories • ${node.linkedCount} people';
-    }
+    final memLabel = node.memoryCount == 1 ? 'memory' : 'memories';
+    final placeLabel = node.linkedCount == 1 ? 'place' : 'places';
+    final personLabel = node.linkedCount == 1 ? 'person' : 'people';
+    final subtitle = node.type == RelationshipNodeType.person
+        ? '${node.memoryCount} $memLabel • ${node.linkedCount} $placeLabel'
+        : '${node.memoryCount} $memLabel • ${node.linkedCount} $personLabel';
+    final connected = _connectedNodesFor(node);
 
     return Container(
       width: double.infinity,
@@ -422,6 +614,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Row 1: Selected Entity Info & "View" Button
               Row(
@@ -477,53 +670,134 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                 ],
               ),
 
-              const SizedBox(height: 16),
-
-              // Row 2: Legend Dots & "+ Link" Action Button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Color Legend
-                  Row(
+              if (connected.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
                     children: [
-                      _buildLegendDot(const Color(0xFF2563EB), 'People'),
-                      const SizedBox(width: 14),
-                      _buildLegendDot(const Color(0xFF1E6B38), 'Places'),
-                      const SizedBox(width: 14),
-                      _buildLegendDot(const Color(0xFF58C97A), 'Events'),
-                    ],
-                  ),
-
-                  if (!_isPatientView)
-                    GestureDetector(
-                      onTap: _openAddRelationshipSheet,
-                      behavior: HitTestBehavior.opaque,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
-                            Icons.add_rounded,
-                            color: Color(0xFF0066BD),
-                            size: 19,
-                          ),
-                          SizedBox(width: 2),
-                          Text(
-                            'Link',
-                            style: TextStyle(
-                              color: Color(0xFF0066BD),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                      const Text(
+                        'Connected: ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                      for (final other in connected) ...[
+                        GestureDetector(
+                          onTap: () => _onNodeSelected(other),
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: other.primaryColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: other.primaryColor.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              '${other.typeLabel}: ${other.name}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: other.primaryColor,
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 14),
+
+              _buildLegendAndLinkRow(),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildOverviewFooter() {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Showing all ${_nodes.length} connections for $_patientName. Tap any node to focus.',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF475569),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildLegendAndLinkRow(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLegendAndLinkRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          children: [
+            _buildLegendDot(const Color(0xFF2563EB), 'People'),
+            const SizedBox(width: 14),
+            _buildLegendDot(const Color(0xFF1E6B38), 'Places'),
+            const SizedBox(width: 14),
+            _buildLegendDot(const Color(0xFF58C97A), 'Events'),
+          ],
+        ),
+        if (!_isPatientView)
+          GestureDetector(
+            onTap: _openAddRelationshipSheet,
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Icon(
+                  Icons.add_rounded,
+                  color: Color(0xFF0066BD),
+                  size: 19,
+                ),
+                SizedBox(width: 2),
+                Text(
+                  'Link',
+                  style: TextStyle(
+                    color: Color(0xFF0066BD),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 

@@ -209,7 +209,7 @@ class MemoryRemoteDataSourceImpl implements MemoryRemoteDataSource {
         .doc(memory.patientId)
         .collection(FirestoreConstants.memoriesCollection)
         .doc(memory.id)
-        .update(memory.toMap())
+        .set(memory.toMap())
         .timeout(const Duration(seconds: 4));
 
     _updateLocalCache(memory);

@@ -1,6 +1,7 @@
 import 'dart:math';
 import '../models/memory_model.dart';
 import '../models/recall_prompt_model.dart';
+import 'recall_session_service.dart';
 
 class RecallPromptService {
   static final RecallPromptService _instance = RecallPromptService._internal();
@@ -62,73 +63,187 @@ class RecallPromptService {
     ];
   }
 
-  /// AI Prompt Generator: Creates contextual recall prompts from patient memories
-  RecallPromptModel generatePromptFromMemories(List<MemoryModel> memories) {
+  /// Detects old fabricated prompt templates that asked about unentered facts.
+  static bool isLegacyInvalidQuestion(String question) {
+    final lower = question.toLowerCase();
+    return lower.contains('favorite dish that was cooked') ||
+        lower.contains('loved laughing about') ||
+        lower.contains("teacher's name on your first day") ||
+        lower.contains('weather like when you visited') ||
+        lower.contains('journey you took to get to') ||
+        (lower.contains('can you remember when ') &&
+            lower.contains(' visited you in '));
+  }
+
+  List<_PromptCandidate> _candidatesForMemory(
+    MemoryModel memory, {
+    required List<MemoryModel> allMemories,
+    required Random random,
+  }) {
+    final peoplePool = allMemories.expand((m) => m.taggedPeople).toList();
+    final placePool = allMemories.map((m) => m.place).toList();
+    final titlePool = allMemories.map((m) => m.title).toList();
+
+    final title = memory.title.trim();
+    final place = memory.place.trim();
+    final era = memory.era.trim();
+    final titleIncludesPlace =
+        title.isNotEmpty &&
+        place.isNotEmpty &&
+        title.toLowerCase().contains(place.toLowerCase());
+    final candidates = <_PromptCandidate>[];
+
+    if (memory.taggedPeople.isNotEmpty) {
+      for (final rawPerson in memory.taggedPeople) {
+        final person = rawPerson.trim();
+        if (person.isEmpty) continue;
+        final question = place.isNotEmpty && !titleIncludesPlace && title.isNotEmpty
+            ? 'Who was with you during "$title" in $place?'
+            : (title.isNotEmpty
+                  ? 'Who was with you during "$title"?'
+                  : 'Who is in this memory photo?');
+        candidates.add(
+          _PromptCandidate(
+            memory: memory,
+            question: question,
+            difficulty: 'Easy',
+            target: person,
+            suggestedAnswers: RecallSessionService.buildOptions(
+              correct: person,
+              pool: peoplePool,
+              exclude: memory.taggedPeople.toSet(),
+              fallback: RecallSessionService.fallbackNames,
+              random: random,
+            ),
+          ),
+        );
+      }
+    }
+
+    if (place.isNotEmpty && !titleIncludesPlace) {
+      final question = title.isNotEmpty
+          ? 'Where did "$title" take place?'
+          : 'Where was this memory photo taken?';
+      candidates.add(
+        _PromptCandidate(
+          memory: memory,
+          question: question,
+          difficulty: 'Medium',
+          target: place,
+          suggestedAnswers: RecallSessionService.buildOptions(
+            correct: place,
+            pool: placePool,
+            exclude: {place},
+            fallback: RecallSessionService.fallbackPlaces,
+            random: random,
+          ),
+        ),
+      );
+    }
+
+    if (title.isNotEmpty) {
+      candidates.add(
+        _PromptCandidate(
+          memory: memory,
+          question: 'What event is shown in this memory photo?',
+          difficulty: 'Medium',
+          target: title,
+          suggestedAnswers: RecallSessionService.buildOptions(
+            correct: title,
+            pool: titlePool,
+            exclude: {title},
+            fallback: RecallSessionService.fallbackEvents,
+            random: random,
+          ),
+        ),
+      );
+    }
+
+    if (RecallSessionService.lifeStages.contains(era) && title.isNotEmpty) {
+      candidates.add(
+        _PromptCandidate(
+          memory: memory,
+          question: 'Which stage of life was "$title" from?',
+          difficulty: 'Medium',
+          target: era,
+          suggestedAnswers: [...RecallSessionService.lifeStages]
+            ..shuffle(random),
+        ),
+      );
+    }
+
+    return candidates;
+  }
+
+  RecallPromptModel _materializeCandidate(
+    _PromptCandidate candidate, {
+    String? id,
+  }) {
+    final m = candidate.memory;
+    return RecallPromptModel(
+      id: id ?? 'prompt_${DateTime.now().microsecondsSinceEpoch}',
+      memoryId: m.id,
+      memoryTitle: m.title,
+      illustrationKey: m.illustrationKey,
+      localImagePath: m.localImagePath,
+      photoBase64: m.photoBase64,
+      photoUrl: m.photoUrl,
+      question: candidate.question,
+      difficulty: candidate.difficulty,
+      scheduledTime: smartScheduleTime,
+      targetEntity: candidate.target,
+      suggestedAnswers: candidate.suggestedAnswers,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  /// Generates a factual, unambiguous recall prompt strictly from the
+  /// caregiver-entered data in [memories], with same-category answer options.
+  RecallPromptModel generatePromptFromMemories(
+    List<MemoryModel> memories, {
+    Random? random,
+  }) {
     if (memories.isEmpty) {
       final fallback = RecallPromptModel(
         id: 'prompt_${DateTime.now().millisecondsSinceEpoch}',
         memoryId: 'mem_default',
         memoryTitle: 'Family memories',
         illustrationKey: 'eid_house',
-        question: 'Do you remember your favorite childhood home?',
+        question: 'Which stage of life do you remember most fondly?',
         difficulty: 'Easy',
         scheduledTime: smartScheduleTime,
+        targetEntity: 'Childhood',
+        suggestedAnswers: const ['Childhood', 'Adulthood', 'Recent'],
         createdAt: DateTime.now(),
       );
       _prompts.insert(0, fallback);
       return fallback;
     }
 
-    final random = Random();
-    final memory = memories[random.nextInt(memories.length)];
+    final rng = random ?? Random();
+    final allCandidates = <_PromptCandidate>[
+      for (final memory in memories)
+        ..._candidatesForMemory(memory, allMemories: memories, random: rng),
+    ];
 
-    String question;
-    String difficulty = 'Medium';
-    String? target;
-
-    if (memory.title.toLowerCase().contains('school')) {
-      difficulty = 'Easy';
-      question =
-          'Do you remember your teacher\'s name on your first day of school?';
-      target = 'School';
-    } else if (memory.taggedPeople.isNotEmpty) {
-      final person = memory.taggedPeople.first;
-      target = person;
-      final templates = [
-        'Do you recall what you and $person loved laughing about?',
-        'Can you remember when $person visited you in ${memory.place.isNotEmpty ? memory.place : 'the family house'}?',
-        'What was $person\'s favorite dish that was cooked during family gatherings?',
-      ];
-      question = templates[random.nextInt(templates.length)];
-      difficulty = 'Easy';
-    } else if (memory.place.isNotEmpty) {
-      target = memory.place;
-      final templates = [
-        'What was the weather like when you visited ${memory.place}?',
-        'Do you remember the journey you took to get to ${memory.place}?',
-      ];
-      question = templates[random.nextInt(templates.length)];
-      difficulty = 'Medium';
-    } else {
-      question = 'What was the most memorable part of ${memory.title}?';
-      difficulty = 'Medium';
+    if (allCandidates.isEmpty) {
+      return generatePromptFromMemories(const [], random: rng);
     }
 
-    final newPrompt = RecallPromptModel(
-      id: 'prompt_${DateTime.now().millisecondsSinceEpoch}',
-      memoryId: memory.id,
-      memoryTitle: memory.title,
-      illustrationKey: memory.illustrationKey,
-      localImagePath: memory.localImagePath,
-      photoBase64: memory.photoBase64,
-      photoUrl: memory.photoUrl,
-      question: question,
-      difficulty: difficulty,
-      scheduledTime: smartScheduleTime,
-      targetEntity: target,
-      createdAt: DateTime.now(),
-    );
+    final existingKeys = _prompts
+        .map((p) => '${p.memoryId}::${p.question.trim().toLowerCase()}')
+        .toSet();
+    final unseen = allCandidates
+        .where(
+          (c) => !existingKeys.contains(
+            '${c.memory.id}::${c.question.trim().toLowerCase()}',
+          ),
+        )
+        .toList();
+    final pool = unseen.isNotEmpty ? unseen : allCandidates;
+    final chosen = pool[rng.nextInt(pool.length)];
 
+    final newPrompt = _materializeCandidate(chosen);
     _prompts.insert(0, newPrompt);
     return newPrompt;
   }
@@ -139,36 +254,49 @@ class RecallPromptService {
   /// Replaces the in-memory list with prompts loaded from Firestore.
   void replaceAll(List<RecallPromptModel> items) => _prompts = [...items];
 
-  /// Builds one prompt for a specific memory (no randomness in the target).
-  RecallPromptModel promptForMemory(MemoryModel memory) {
-    final random = Random();
-    String question;
-    String difficulty = 'Medium';
-    String? target;
-
-    if (memory.taggedPeople.isNotEmpty) {
-      target = memory.taggedPeople.first;
-      question = 'Do you remember who was with you at "${memory.title}"?';
-      difficulty = 'Easy';
-    } else if (memory.place.trim().isNotEmpty) {
-      target = memory.place.trim();
-      question = 'Where did "${memory.title}" take place?';
-    } else {
-      target = null;
-      question = 'What do you remember about "${memory.title}"?';
+  /// Builds one accurate prompt for a specific [memory] using [allMemories] for
+  /// same-category distractors.
+  RecallPromptModel promptForMemory(
+    MemoryModel memory, {
+    List<MemoryModel>? allMemories,
+    Random? random,
+  }) {
+    final rng = random ?? Random();
+    final candidates = _candidatesForMemory(
+      memory,
+      allMemories: allMemories ?? [memory],
+      random: rng,
+    );
+    if (candidates.isNotEmpty) {
+      return _materializeCandidate(
+        candidates.first,
+        id: 'prompt_${memory.id}_${rng.nextInt(99999)}',
+      );
     }
+    final title = memory.title.trim();
     return RecallPromptModel(
-      id: 'prompt_${memory.id}_${random.nextInt(99999)}',
+      id: 'prompt_${memory.id}_${rng.nextInt(99999)}',
       memoryId: memory.id,
       memoryTitle: memory.title,
       illustrationKey: memory.illustrationKey,
       localImagePath: memory.localImagePath,
       photoBase64: memory.photoBase64,
       photoUrl: memory.photoUrl,
-      question: question,
-      difficulty: difficulty,
+      question: title.isNotEmpty
+          ? 'What event is shown in this memory photo?'
+          : 'Which stage of life is this memory from?',
+      difficulty: 'Medium',
       scheduledTime: smartScheduleTime,
-      targetEntity: target,
+      targetEntity: title.isNotEmpty ? title : memory.era,
+      suggestedAnswers: title.isNotEmpty
+          ? RecallSessionService.buildOptions(
+              correct: title,
+              pool: (allMemories ?? [memory]).map((m) => m.title),
+              exclude: {title},
+              fallback: RecallSessionService.fallbackEvents,
+              random: rng,
+            )
+          : RecallSessionService.lifeStages,
       createdAt: DateTime.now(),
     );
   }
@@ -184,7 +312,7 @@ class RecallPromptService {
     for (final memory in memories) {
       if (result.length >= minCount) break;
       if (used.contains(memory.id)) continue;
-      result.add(promptForMemory(memory));
+      result.add(promptForMemory(memory, allMemories: memories));
       used.add(memory.id);
     }
     return result;
@@ -209,4 +337,20 @@ class RecallPromptService {
       _prompts[idx] = _prompts[idx].copyWith(status: 'sent');
     }
   }
+}
+
+class _PromptCandidate {
+  const _PromptCandidate({
+    required this.memory,
+    required this.question,
+    required this.difficulty,
+    required this.target,
+    required this.suggestedAnswers,
+  });
+
+  final MemoryModel memory;
+  final String question;
+  final String difficulty;
+  final String target;
+  final List<String> suggestedAnswers;
 }

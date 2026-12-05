@@ -3,27 +3,79 @@ import 'dart:math';
 import '../models/memory_model.dart';
 import '../models/recall_prompt_model.dart';
 import '../models/recall_session_models.dart';
+import 'recall_prompt_service.dart';
 
 /// Pure logic for FE-5 (no Flutter or Firebase), so it is easy to unit test.
 ///
 /// Questions are generated from the patient's REAL stored memories. Wrong
-/// options come from the patient's other memories first, and from generic
-/// fallback lists only when there is not enough real data.
+/// options come from the patient's other memories of the SAME category first,
+/// and from generic fallback lists only when there is not enough real data.
 class RecallSessionService {
   RecallSessionService._();
 
-  static const List<String> _fallbackNames = [
+  static const List<String> fallbackNames = [
     'Ahmed', 'Fatima', 'Hassan', 'Zainab', 'Bilal', 'Maryam', 'Usman', 'Sana',
   ];
-  static const List<String> _fallbackPlaces = [
+  static const List<String> fallbackPlaces = [
     'Karachi', 'Lahore', 'Islamabad', 'Murree', 'Multan', 'Peshawar', 'Quetta',
   ];
-  static const List<String> _fallbackEvents = [
+  static const List<String> fallbackEvents = [
     'A birthday party', 'A school day', 'A family trip', 'A wedding',
     'A festival meal', 'A garden walk',
   ];
+  static const List<String> lifeStages = ['Childhood', 'Adulthood', 'Recent'];
 
   static String _norm(String value) => value.trim().toLowerCase();
+
+  /// Builds same-category options matching [target] so people, places, and
+  /// events are never mixed together in a single multiple-choice question.
+  static List<String> buildCategoryOptions({
+    required String target,
+    required MemoryModel memory,
+    required List<String> people,
+    required List<String> places,
+    required List<String> titles,
+    required Random random,
+  }) {
+    final normTarget = _norm(target);
+    if (lifeStages.any((s) => _norm(s) == normTarget)) {
+      return [...lifeStages]..shuffle(random);
+    }
+
+    final isPerson =
+        memory.taggedPeople.any((p) => _norm(p) == normTarget) ||
+        people.any((p) => _norm(p) == normTarget);
+    if (isPerson) {
+      return buildOptions(
+        correct: target,
+        pool: people,
+        exclude: memory.taggedPeople.toSet(),
+        fallback: fallbackNames,
+        random: random,
+      );
+    }
+
+    final isPlace =
+        _norm(memory.place) == normTarget ||
+        places.any((p) => _norm(p) == normTarget);
+    if (isPlace) {
+      return buildOptions(
+        correct: target,
+        pool: places,
+        exclude: {target},
+        fallback: fallbackPlaces,
+        random: random,
+      );
+    }
+
+    return buildOptions(
+      correct: target,
+      pool: titles,
+      exclude: {target},
+      fallback: fallbackEvents,
+      random: random,
+    );
+  }
 
   /// [correct] plus up to [total] - 1 distractors, shuffled.
   static List<String> buildOptions({
@@ -59,7 +111,10 @@ class RecallSessionService {
     Random? random,
     int count = 6,
   }) {
-    if (memories.isEmpty) return const [];
+    if (memories.isEmpty &&
+        (mode != RecallSessionMode.doYouRemember || sentPrompts.isEmpty)) {
+      return const [];
+    }
     final rng = random ?? Random();
     final people = memories.expand((m) => m.taggedPeople).toList();
     final places = memories.map((m) => m.place).toList();
@@ -83,7 +138,7 @@ class RecallSessionService {
               correct: person,
               pool: people,
               exclude: memory.taggedPeople.toSet(),
-              fallback: _fallbackNames,
+              fallback: fallbackNames,
               random: rng,
             ),
             hint: memory.place.trim().isNotEmpty
@@ -94,27 +149,62 @@ class RecallSessionService {
         );
       }
     } else {
-      // 1. Prompts the caregiver chose to send (FE-4 -> FE-5), up to two.
-      for (final prompt in sentPrompts) {
-        if (questions.length >= 2) break;
-        final target = prompt.targetEntity?.trim() ?? '';
+      // 1. Prompts the caregiver chose to send (FE-4 -> FE-5), up to count.
+      for (final rawPrompt in sentPrompts) {
+        if (questions.length >= count) break;
+        final matches = memories.where((m) => m.id == rawPrompt.memoryId);
+        final memory = matches.isNotEmpty
+            ? matches.first
+            : MemoryModel(
+                id: rawPrompt.memoryId.isNotEmpty
+                    ? rawPrompt.memoryId
+                    : rawPrompt.id,
+                patientId: '',
+                title: rawPrompt.memoryTitle,
+                illustrationKey: rawPrompt.illustrationKey,
+                localImagePath: rawPrompt.localImagePath,
+                photoBase64: rawPrompt.photoBase64,
+                photoUrl: rawPrompt.photoUrl,
+                date: rawPrompt.createdAt,
+                place: '',
+                createdAt: rawPrompt.createdAt,
+              );
+
+        // Replace legacy fabricated templates with an accurate memory-grounded
+        // question so the patient never sees unanswerable prompts.
+        final prompt = RecallPromptService.isLegacyInvalidQuestion(
+          rawPrompt.question,
+        )
+            ? RecallPromptService().promptForMemory(
+                memory,
+                allMemories: memories.isNotEmpty ? memories : [memory],
+                random: rng,
+              )
+            : rawPrompt;
+
+        final rawTarget = prompt.targetEntity?.trim() ?? '';
+        final target = rawTarget.isNotEmpty
+            ? rawTarget
+            : (memory.title.trim().isNotEmpty
+                  ? memory.title.trim()
+                  : prompt.memoryTitle.trim());
         if (target.isEmpty) continue;
-        final matches = memories.where((m) => m.id == prompt.memoryId);
-        if (matches.isEmpty) continue;
-        final memory = matches.first;
+
         final saved = prompt.suggestedAnswers;
         final options = saved.length >= 2 && saved.contains(target)
             ? ([...saved]..shuffle(rng))
-            : buildOptions(
-                correct: target,
-                pool: [...people, ...places],
-                fallback: [..._fallbackNames, ..._fallbackPlaces],
+            : buildCategoryOptions(
+                target: target,
+                memory: memory,
+                people: people,
+                places: places,
+                titles: titles,
                 random: rng,
               );
         usedMemoryIds.add(memory.id);
         questions.add(
           SessionQuestion(
-            id: 'prompt-${prompt.id}',
+            id: 'prompt-${rawPrompt.id}',
             memory: memory,
             kind: QuestionKind.prompt,
             prompt: prompt.question,
@@ -129,52 +219,98 @@ class RecallSessionService {
         );
       }
 
-      // 2. Questions generated from the remaining memories.
+      // 2. Factual questions generated strictly from remaining memories.
       final candidates = memories.where((m) => !usedMemoryIds.contains(m.id)).toList()
         ..shuffle(rng);
       for (final memory in candidates) {
         final place = memory.place.trim();
+        final title = memory.title.trim();
+        final titleIncludesPlace =
+            title.isNotEmpty &&
+            place.isNotEmpty &&
+            title.toLowerCase().contains(place.toLowerCase());
         final withPerson = memory.taggedPeople.isNotEmpty
             ? 'You were with ${memory.taggedPeople.first}.'
             : 'Think about ${memory.era.toLowerCase()} times.';
+
+        final possible = <SessionQuestion>[];
+
         if (place.isNotEmpty) {
-          questions.add(
+          possible.add(
             SessionQuestion(
               id: 'place-${memory.id}',
               memory: memory,
               kind: QuestionKind.place,
-              prompt: 'Where was this photo taken?',
+              prompt: title.isNotEmpty && !titleIncludesPlace
+                  ? 'Where did "$title" take place?'
+                  : 'Where was this photo taken?',
               correctAnswer: place,
               options: buildOptions(
                 correct: place,
                 pool: places,
-                fallback: _fallbackPlaces,
+                exclude: {place},
+                fallback: fallbackPlaces,
                 random: rng,
               ),
               hint: withPerson,
-              reveal: 'This was "${memory.title}" in $place.',
+              reveal: 'This was "$title" in $place.',
               askSelfReport: true,
             ),
           );
-        } else {
-          questions.add(
+        }
+
+        if (memory.taggedPeople.isNotEmpty && title.isNotEmpty) {
+          final person =
+              memory.taggedPeople[rng.nextInt(memory.taggedPeople.length)];
+          possible.add(
+            SessionQuestion(
+              id: 'person-${memory.id}',
+              memory: memory,
+              kind: QuestionKind.person,
+              prompt: place.isNotEmpty && !titleIncludesPlace
+                  ? 'Who was with you during "$title" in $place?'
+                  : 'Who was with you during "$title"?',
+              correctAnswer: person,
+              options: buildOptions(
+                correct: person,
+                pool: people,
+                exclude: memory.taggedPeople.toSet(),
+                fallback: fallbackNames,
+                random: rng,
+              ),
+              hint: place.isNotEmpty
+                  ? 'This memory took place in $place.'
+                  : 'Think about ${memory.era.toLowerCase()} times.',
+              reveal: '$person was with you during "$title".',
+              askSelfReport: true,
+            ),
+          );
+        }
+
+        if (title.isNotEmpty) {
+          possible.add(
             SessionQuestion(
               id: 'event-${memory.id}',
               memory: memory,
               kind: QuestionKind.event,
               prompt: 'What was happening in this photo?',
-              correctAnswer: memory.title,
+              correctAnswer: title,
               options: buildOptions(
-                correct: memory.title,
+                correct: title,
                 pool: titles,
-                fallback: _fallbackEvents,
+                exclude: {title},
+                fallback: fallbackEvents,
                 random: rng,
               ),
               hint: withPerson,
-              reveal: 'This was "${memory.title}".',
+              reveal: 'This was "$title".',
               askSelfReport: true,
             ),
           );
+        }
+
+        if (possible.isNotEmpty) {
+          questions.add(possible[rng.nextInt(possible.length)]);
         }
       }
     }

@@ -1,20 +1,28 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/image_compressor.dart';
 
 class ProfileAvatarWidget extends StatefulWidget {
   final String defaultAvatarAsset;
   final String name;
   final String roleTitle;
-  final ValueChanged<XFile?>? onImagePicked;
+  /// The saved profile picture (compressed base64 JPEG), if any.
+  final String? initialPhotoBase64;
+
+  /// Called with the new compressed photo, or null when it was removed.
+  final ValueChanged<String?>? onPhotoChanged;
 
   const ProfileAvatarWidget({
     super.key,
     this.defaultAvatarAsset = 'assets/images/CogniCare-logo.png',
     required this.name,
     required this.roleTitle,
-    this.onImagePicked,
+    this.initialPhotoBase64,
+    this.onPhotoChanged,
   });
 
   @override
@@ -22,9 +30,32 @@ class ProfileAvatarWidget extends StatefulWidget {
 }
 
 class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
-  XFile? _imageFile;
   Uint8List? _imageBytes;
+  bool _isProcessing = false;
   final ImagePicker _picker = ImagePicker();
+
+  @override
+  void initState() {
+    super.initState();
+    _imageBytes = _decode(widget.initialPhotoBase64);
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileAvatarWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialPhotoBase64 != widget.initialPhotoBase64) {
+      _imageBytes = _decode(widget.initialPhotoBase64);
+    }
+  }
+
+  Uint8List? _decode(String? data) {
+    if (data == null || data.isEmpty) return null;
+    try {
+      return base64Decode(data);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _pickImage(ImageSource source) async {
     try {
@@ -36,18 +67,19 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
       );
 
       if (pickedFile != null) {
-        final bytes = await pickedFile.readAsBytes();
+        setState(() => _isProcessing = true);
+        final original = await pickedFile.readAsBytes();
+        final compressed = await ImageCompressor.compressProfilePhoto(original);
+        if (!mounted) return;
         setState(() {
-          _imageFile = pickedFile;
-          _imageBytes = bytes;
+          _imageBytes = base64Decode(compressed.base64);
+          _isProcessing = false;
         });
-
-        if (widget.onImagePicked != null) {
-          widget.onImagePicked!(pickedFile);
-        }
+        widget.onPhotoChanged?.call(compressed.base64);
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to pick image: $e'),
@@ -141,7 +173,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                     _pickImage(ImageSource.camera);
                   },
                 ),
-                if (_imageBytes != null || _imageFile != null)
+                if (_imageBytes != null)
                   ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
@@ -163,13 +195,8 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                     ),
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() {
-                        _imageFile = null;
-                        _imageBytes = null;
-                      });
-                      if (widget.onImagePicked != null) {
-                        widget.onImagePicked!(null);
-                      }
+                      setState(() => _imageBytes = null);
+                      widget.onPhotoChanged?.call(null);
                     },
                   ),
               ],
@@ -220,12 +247,19 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                     ),
                     padding: const EdgeInsets.all(2.0),
                     child: ClipOval(
-                      child: _imageBytes != null
+                      child: _isProcessing
+                          ? const SizedBox(
+                              width: 98,
+                              height: 98,
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          : _imageBytes != null
                           ? Image.memory(
                               _imageBytes!,
                               width: 98,
                               height: 98,
                               fit: BoxFit.cover,
+                              gaplessPlayback: true,
                             )
                           : _buildDefaultAvatar(),
                     ),
