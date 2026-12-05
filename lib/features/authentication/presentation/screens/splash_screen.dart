@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
+import '../widgets/splash_background.dart';
 import '../widgets/splash_header_widget.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -94,19 +94,9 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.bgGradientTop,
-              Color(0xFFEAF4FD),
-              AppColors.bgGradientBottom,
-            ],
-            stops: [0.0, 0.45, 1.0],
-          ),
-        ),
+      extendBody: true,
+      extendBodyBehindAppBar: true,
+      body: SplashBackground(
         child: SafeArea(
           child: _isCheckingAuth
               ? const Center(
@@ -118,49 +108,120 @@ class _SplashScreenState extends State<SplashScreen>
                     position: _slideAnimation,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final compact = constraints.maxHeight < 700;
+                        final compact = constraints.maxHeight < 680;
+                        final innerWidth = constraints.maxWidth - 32;
                         return Padding(
-                          padding: EdgeInsets.fromLTRB(20, compact ? 12 : 24, 20, compact ? 12 : 20),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            compact ? 16 : 32,
+                            16,
+                            compact ? 20 : 34,
+                          ),
                           child: Column(
                             children: [
-                              const SplashHeaderWidget(),
-                              SizedBox(height: compact ? 4 : 12),
-                              Flexible(
-                                flex: compact ? 5 : 6,
-                                child: Center(
-                                  child: Image.asset(
-                                    AppAssets.splashIllustration,
-                                    fit: BoxFit.contain,
-                                    width: double.infinity,
-                                    errorBuilder: (context, error, stackTrace) => const Icon(
-                                      Icons.park,
-                                      size: 80,
-                                      color: AppColors.brandTeal,
+                              const Spacer(flex: 2),
+                              SplashHeaderWidget(
+                                compact: compact,
+                                maxWidth: innerWidth,
+                                maxHeight: constraints.maxHeight,
+                              ),
+                              const Spacer(flex: 3),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 290),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  height: compact ? 48 : 54,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0xFF0A60C2),
+                                          Color(0xFF074393),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(28),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                        width: 1.3,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF04224A)
+                                              .withValues(alpha: 0.45),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ElevatedButton(
+                                      onPressed: _onGetStartedPressed,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.transparent,
+                                        shadowColor: Colors.transparent,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(28),
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            AppStrings.getStarted,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.2,
+                                            ),
+                                          ),
+                                          SizedBox(width: 12),
+                                          Icon(
+                                            Icons.arrow_forward_rounded,
+                                            size: 20,
+                                            color: Colors.white,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                              SizedBox(height: compact ? 4 : 12),
-                              AppButton(
-                                text: AppStrings.getStarted,
-                                onPressed: _onGetStartedPressed,
-                                height: compact ? 46 : 52,
-                                borderRadius: 26,
-                                fontSize: compact ? 15 : 16,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              const SizedBox(height: 10),
                               GestureDetector(
                                 onTap: _onSignInPressed,
                                 behavior: HitTestBehavior.opaque,
                                 child: Padding(
-                                  padding: EdgeInsets.symmetric(vertical: compact ? 4 : 8, horizontal: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                    horizontal: 12,
+                                  ),
                                   child: RichText(
                                     textAlign: TextAlign.center,
-                                    text: const TextSpan(
-                                      style: TextStyle(fontSize: 14, color: Color(0xFF556B82)),
-                                      children: [
-                                        TextSpan(text: AppStrings.alreadyHaveAccount),
-                                        TextSpan(text: AppStrings.signIn, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                                    text: TextSpan(
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.92,
+                                        ),
+                                      ),
+                                      children: const [
+                                        TextSpan(
+                                          text: AppStrings.alreadyHaveAccount,
+                                        ),
+                                        TextSpan(
+                                          text: AppStrings.signIn,
+                                          style: TextStyle(
+                                            color: Color(0xFF39E8DF),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),

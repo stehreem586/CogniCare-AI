@@ -118,8 +118,10 @@ service cloud.firestore {
     // (as proven by their Firebase Auth token) can create its lookup entry,
     // so nobody can pre-register someone else's email.
     match /userLookup/{email} {
-      // Single lookups only (you must know the email). No listing of all emails.
-      allow get: if isSignedIn();
+      // Single lookups only (you must know the email). Needed before sign-in
+      // during password reset to verify the email belongs to a registered account.
+      // No listing of all emails.
+      allow get: if true;
       allow list: if false;
       allow create: if isSignedIn()
         && request.auth.token.email != null

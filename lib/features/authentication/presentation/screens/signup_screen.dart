@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/routes.dart';
+import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/role_constants.dart';
 import '../../../../core/errors/app_exception.dart';
@@ -10,6 +11,7 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../widgets/auth_background.dart';
 import '../widgets/password_field.dart';
 import '../widgets/role_selector.dart';
 
@@ -154,40 +156,15 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.white,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.bgGradientTop,
-              Color(0xFFF7FAFD),
-              AppColors.bgGradientBottom,
-            ],
-            stops: [0.0, 0.35, 1.0],
-          ),
-        ),
+      body: AuthBackground(
+        assetPath: AppAssets.bg5,
         child: SafeArea(
           child: Column(
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12.0, top: 8.0),
-                  child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.chevron_left_rounded,
-                      size: 32,
-                      color: AppColors.titleNavy,
-                    ),
-                    tooltip: 'Back',
-                  ),
-                ),
-              ),
+              const AuthBackButton(),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -211,9 +188,9 @@ class _SignupScreenState extends State<SignupScreen> {
                         const Text(
                           'Join CogniCare AI',
                           style: TextStyle(
-                            color: AppColors.taglineBlue,
+                            color: AppColors.splashTaglineNavy,
                             fontSize: 15,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -282,7 +259,9 @@ class _SignupScreenState extends State<SignupScreen> {
                           height: 52,
                           borderRadius: 26,
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
+                          gradient: AppColors.splashButtonGradient,
+                          borderColor: Colors.white.withValues(alpha: 0.65),
                         ),
                         const SizedBox(height: 24),
                         Center(
@@ -299,7 +278,8 @@ class _SignupScreenState extends State<SignupScreen> {
                                 text: const TextSpan(
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Color(0xFF556B82),
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.splashTaglineNavy,
                                   ),
                                   children: [
                                     TextSpan(
@@ -308,7 +288,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                     TextSpan(
                                       text: 'Sign In',
                                       style: TextStyle(
-                                        color: AppColors.primary,
+                                        color: AppColors.splashButtonBottom,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),

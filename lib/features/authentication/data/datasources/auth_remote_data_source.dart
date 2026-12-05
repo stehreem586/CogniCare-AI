@@ -33,16 +33,21 @@ abstract class AuthRemoteDataSource {
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final FirebaseAuth? _customFirebaseAuth;
+  final FirebaseFirestore? _customFirestore;
   final UserRemoteDataSource _userRemoteDataSource;
 
   AuthRemoteDataSourceImpl({
     FirebaseAuth? firebaseAuth,
+    FirebaseFirestore? firestore,
     UserRemoteDataSource? userRemoteDataSource,
   }) : _customFirebaseAuth = firebaseAuth,
+       _customFirestore = firestore,
        _userRemoteDataSource =
            userRemoteDataSource ?? UserRemoteDataSourceImpl();
 
   FirebaseAuth get _firebaseAuth => _customFirebaseAuth ?? FirebaseAuth.instance;
+  FirebaseFirestore get _firestore =>
+      _customFirestore ?? FirebaseFirestore.instance;
 
   @override
   User? get currentUser => _firebaseAuth.currentUser;
@@ -76,7 +81,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       // cannot be found the safest role (patient) is used.
       var repairedRole = RoleConstants.patient;
       try {
-        final lookupDoc = await FirebaseFirestore.instance
+        final lookupDoc = await _firestore
             .collection(FirestoreConstants.userLookupCollection)
             .doc(normalizedEmail)
             .get();
@@ -183,8 +188,29 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> resetPassword({required String email}) async {
+    final normalizedEmail = email.trim().toLowerCase();
     try {
-      await _firebaseAuth.sendPasswordResetEmail(email: email.trim());
+      final lookupDoc = await _firestore
+          .collection(FirestoreConstants.userLookupCollection)
+          .doc(normalizedEmail)
+          .get();
+
+      if (!lookupDoc.exists) {
+        throw const AppException(
+          'No registered account found with this email address.',
+          code: 'user-not-found',
+        );
+      }
+
+      await _firebaseAuth.sendPasswordResetEmail(email: normalizedEmail);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') {
+        throw const AppException(
+          'No registered account found with this email address.',
+          code: 'user-not-found',
+        );
+      }
+      throw AppException.fromFirebaseException(e);
     } catch (e) {
       throw AppException.fromFirebaseException(e);
     }

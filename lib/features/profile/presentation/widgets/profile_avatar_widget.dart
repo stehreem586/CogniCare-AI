@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/image_compressor.dart';
 
@@ -18,7 +19,7 @@ class ProfileAvatarWidget extends StatefulWidget {
 
   const ProfileAvatarWidget({
     super.key,
-    this.defaultAvatarAsset = 'assets/images/CogniCare-logo.png',
+    this.defaultAvatarAsset = AppAssets.logo,
     required this.name,
     required this.roleTitle,
     this.initialPhotoBase64,

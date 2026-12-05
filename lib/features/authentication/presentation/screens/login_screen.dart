@@ -6,10 +6,10 @@ import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../../../core/widgets/google_icon.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../widgets/auth_background.dart';
 import '../widgets/password_field.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -93,10 +93,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handleGoogleSignIn() {
-    SnackbarUtils.showInfo(context, 'Google Sign In is disabled for Module 1.');
-  }
-
   void _navigateToForgotPassword() {
     Navigator.of(context).pushNamed(AppRoutes.forgotPassword);
   }
@@ -107,29 +103,32 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Render only the glowing brain + orbit ring slice from CogniCare AI Logo.png (Y=232..938)
+    // above crisp selectable title & tagline text matching the splash screen palette.
+    const double brainIconWidth = 128.0;
+    const double rawLogoHeight = brainIconWidth * 1.5;
+    const double brainTopFrac = 232 / 1536;
+    const double brainBottomFrac = 938 / 1536;
+
     return Scaffold(
+      extendBody: true,
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.white,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.bgGradientTop,
-              Color(0xFFF7FAFD),
-              AppColors.bgGradientBottom,
-            ],
-            stops: [0.0, 0.35, 1.0],
-          ),
-        ),
+      body: AuthBackground(
+        assetPath: AppAssets.bg1,
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-              child: Form(
+          child: Column(
+            children: [
+              const AuthBackButton(),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24.0,
+                      vertical: 8.0,
+                    ),
+                    child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,20 +137,37 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Image.asset(
-                            AppAssets.logo,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Icon(
-                                Icons.psychology,
-                                size: 80,
-                                color: AppColors.primary,
-                              );
-                            },
+                          SizedBox(
+                            width: brainIconWidth,
+                            height: (brainBottomFrac - brainTopFrac) * rawLogoHeight,
+                            child: ClipRect(
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned(
+                                    top: -brainTopFrac * rawLogoHeight,
+                                    left: 0,
+                                    right: 0,
+                                    height: rawLogoHeight,
+                                    child: Image.asset(
+                                      AppAssets.logo,
+                                      width: brainIconWidth,
+                                      height: rawLogoHeight,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (context, error, stackTrace) {
+                                        return const Icon(
+                                          Icons.psychology,
+                                          size: 80,
+                                          color: AppColors.splashButtonTop,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           RichText(
                             textAlign: TextAlign.center,
                             text: const TextSpan(
@@ -160,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   text: AppStrings.appTitlePrefix,
                                   style: TextStyle(
                                     color: AppColors.titleNavy,
-                                    fontSize: 26,
+                                    fontSize: 28,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: -0.4,
                                   ),
@@ -168,8 +184,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 TextSpan(
                                   text: AppStrings.appTitleSuffix,
                                   style: TextStyle(
-                                    color: AppColors.brandTeal,
-                                    fontSize: 26,
+                                    color: AppColors.splashTeal,
+                                    fontSize: 28,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: -0.4,
                                   ),
@@ -182,15 +198,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             AppStrings.tagline,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.taglineBlue,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
+                              color: AppColors.splashTaglineNavy,
+                              fontSize: 15,
+                              fontStyle: FontStyle.italic,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 24),
                     const Text(
                       'Login',
                       style: TextStyle(
@@ -200,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppTextField(
                       label: 'Email Address',
                       hintText: 'ahmed@example.com',
@@ -228,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: const Text(
                             'Forgot Password?',
                             style: TextStyle(
-                              color: AppColors.primary,
+                              color: AppColors.splashButtonBottom,
                               fontSize: 13.5,
                               fontWeight: FontWeight.bold,
                             ),
@@ -244,85 +261,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 52,
                       borderRadius: 26,
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
+                      gradient: AppColors.splashButtonGradient,
+                      borderColor: Colors.white.withValues(alpha: 0.65),
                     ),
                     const SizedBox(height: 24),
-                    const Row(
-                      children: [
-                        Expanded(
-                          child: Divider(
-                            color: Color(0xFFE2E8F0),
-                            thickness: 1.2,
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16.0),
-                          child: Text(
-                            'or',
-                            style: TextStyle(
-                              color: Color(0xFF94A3B8),
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Divider(
-                            color: Color(0xFFE2E8F0),
-                            thickness: 1.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      width: double.infinity,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(
-                          color: const Color(0xFFE2E8F0),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: _handleGoogleSignIn,
-                          borderRadius: BorderRadius.circular(26),
-                          splashColor: const Color(0xFF4285F4).withValues(alpha: 0.1),
-                          highlightColor: const Color(0xFF4285F4).withValues(alpha: 0.05),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              GoogleLogoIcon(size: 22),
-                              SizedBox(width: 12),
-                              Flexible(
-                                child: Text(
-                                  'Continue with Google',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: AppColors.titleNavy,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.1,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 28),
                     Center(
                       child: GestureDetector(
                         onTap: _navigateToSignUp,
@@ -337,7 +280,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             text: const TextSpan(
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Color(0xFF556B82),
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.splashTaglineNavy,
                               ),
                               children: [
                                 TextSpan(
@@ -346,7 +290,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 TextSpan(
                                   text: 'Sign Up',
                                   style: TextStyle(
-                                    color: AppColors.primary,
+                                    color: AppColors.splashButtonBottom,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -361,6 +305,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
+          ),
+        ),
+            ],
           ),
         ),
       ),
