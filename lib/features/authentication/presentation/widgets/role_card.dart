@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/role_constants.dart';
 
 class RoleCard extends StatelessWidget {
@@ -17,30 +18,30 @@ class RoleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPatient = role == UserRole.patient;
 
-    // Theme Colors for Patient vs Caregiver
+    // Theme Colors matched to the splash screen blue & teal palette
     final cardBgColor = isPatient
-        ? const Color(0xFFEFF6FF)
-        : const Color(0xFFF0FBF4);
+        ? const Color(0xFFF0F8FF).withValues(alpha: 0.95)
+        : const Color(0xFFECFBF9).withValues(alpha: 0.95);
 
     final borderColor = isSelected
-        ? (isPatient ? const Color(0xFF0066BD) : const Color(0xFF1B995E))
-        : (isPatient ? const Color(0xFFD8E7FA) : const Color(0xFFD2F0DC));
+        ? (isPatient ? AppColors.splashButtonTop : AppColors.splashTeal)
+        : (isPatient ? const Color(0xFFC5DFF8) : const Color(0xFFBDE9EC));
 
     final iconBgColor = isPatient
-        ? const Color(0xFFD4E7FC)
-        : const Color(0xFFD1F5E1);
+        ? const Color(0xFFD8EBFF)
+        : const Color(0xFFD2F3F5);
 
     final iconColor = isPatient
-        ? const Color(0xFF0066BD)
-        : const Color(0xFF1B995E);
+        ? AppColors.splashButtonTop
+        : AppColors.splashTeal;
 
     final titleColor = isPatient
-        ? const Color(0xFF0A3967)
-        : const Color(0xFF138A52);
+        ? AppColors.titleNavy
+        : const Color(0xFF0A5C6B);
 
     final subtitleColor = isPatient
-        ? const Color(0xFF506882)
-        : const Color(0xFF437A5C);
+        ? AppColors.splashTaglineNavy.withValues(alpha: 0.85)
+        : const Color(0xFF285F6B);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),

@@ -62,18 +62,18 @@ class _AppTextFieldState extends State<AppTextField> {
         ),
         decoration: InputDecoration(
           filled: true,
-          fillColor: Colors.white,
+          fillColor: Colors.white.withValues(alpha: 0.94),
           alignLabelWithHint: true,
           floatingLabelBehavior: FloatingLabelBehavior.always,
           labelText: widget.label,
           labelStyle: const TextStyle(
-            color: Color(0xFF5A7188),
+            color: AppColors.splashTaglineNavy,
             fontSize: 13,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
           hintText: widget.hintText,
           hintStyle: TextStyle(
-            color: AppColors.titleNavy.withValues(alpha: 0.35),
+            color: AppColors.titleNavy.withValues(alpha: 0.4),
             fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
@@ -83,12 +83,12 @@ class _AppTextFieldState extends State<AppTextField> {
               width: 42,
               height: 42,
               decoration: const BoxDecoration(
-                color: Color(0xFFEFF6FF),
+                color: Color(0xFFE8F3FF),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 widget.icon,
-                color: AppColors.primary,
+                color: AppColors.splashButtonTop,
                 size: 20,
               ),
             ),
@@ -104,7 +104,7 @@ class _AppTextFieldState extends State<AppTextField> {
                     _obscureText
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
-                    color: AppColors.primary,
+                    color: AppColors.splashButtonTop,
                     size: 20,
                   ),
                 )
@@ -116,21 +116,21 @@ class _AppTextFieldState extends State<AppTextField> {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Color(0xFFE2E8F0),
+              color: Color(0xFFC8DFF4),
               width: 1.2,
             ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Color(0xFFE2E8F0),
+              color: Color(0xFFC8DFF4),
               width: 1.2,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: AppColors.primary,
+              color: AppColors.splashButtonTop,
               width: 1.8,
             ),
           ),

@@ -77,16 +77,20 @@ class _RoleCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+          color: isSelected
+              ? const Color(0xFFE6F3FF)
+              : Colors.white.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? AppColors.splashButtonTop
+                : const Color(0xFFC8DFF4),
             width: isSelected ? 2.0 : 1.2,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.15),
+                    color: AppColors.splashButtonTop.withValues(alpha: 0.16),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -98,7 +102,9 @@ class _RoleCard extends StatelessWidget {
             Icon(
               icon,
               size: 28,
-              color: isSelected ? AppColors.primary : AppColors.textMuted,
+              color: isSelected
+                  ? AppColors.splashButtonTop
+                  : AppColors.splashTaglineNavy.withValues(alpha: 0.65),
             ),
             const SizedBox(height: 6),
             Text(
@@ -106,7 +112,9 @@ class _RoleCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: isSelected ? AppColors.primary : AppColors.titleNavy,
+                color: isSelected
+                    ? AppColors.splashButtonBottom
+                    : AppColors.titleNavy,
               ),
             ),
             const SizedBox(height: 2),
@@ -115,7 +123,9 @@ class _RoleCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11.5,
-                color: isSelected ? AppColors.primaryDark : AppColors.textMuted,
+                color: isSelected
+                    ? AppColors.splashButtonBottom
+                    : AppColors.splashTaglineNavy.withValues(alpha: 0.78),
               ),
             ),
           ],
