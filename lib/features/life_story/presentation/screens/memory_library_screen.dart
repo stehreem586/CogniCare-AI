@@ -7,6 +7,7 @@ import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
 import '../widgets/life_story_bottom_bar.dart';
 import '../widgets/memory_card.dart';
+import '../widgets/memory_detail_actions.dart';
 import '../widgets/memory_illustration.dart';
 
 class MemoryLibraryScreen extends StatefulWidget {
@@ -35,6 +36,12 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
 
   String _selectedFilter = 'All'; // 'All', 'People', 'Places', 'Events'
   String _searchQuery = '';
+  String _patientId = 'patient_rahim_khan';
+
+  bool get _isPatientView =>
+      widget.readOnly ||
+      (Firebase.apps.isNotEmpty &&
+          AuthStateService.instance.currentUserProfile?.role == 'patient');
 
   @override
   void initState() {
@@ -57,6 +64,7 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
             ? AuthStateService.instance.currentUserProfile?.uid
             : null) ??
         'patient_rahim_khan';
+    _patientId = targetPatientId;
 
     final list = await _memoryRepository.getMemories(
       patientId: targetPatientId,
@@ -247,6 +255,31 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                           ),
                         );
                       }).toList(),
+                    ),
+                  ],
+                  if (!_isPatientView) ...[
+                    const SizedBox(height: 22),
+                    MemoryDetailActions(
+                      memory: memory,
+                      patientId: _patientId,
+                      memoryRepository: _memoryRepository,
+                      onEdited: (updated) {
+                        setState(() {
+                          final idx = _allMemories.indexWhere(
+                            (m) => m.id == updated.id,
+                          );
+                          if (idx >= 0) {
+                            _allMemories[idx] = updated;
+                          }
+                          _applyFilters();
+                        });
+                      },
+                      onDeleted: () {
+                        setState(() {
+                          _allMemories.removeWhere((m) => m.id == memory.id);
+                          _applyFilters();
+                        });
+                      },
                     ),
                   ],
                 ],
@@ -446,6 +479,46 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                                     return MemoryCard(
                                       memory: memory,
                                       onTap: () => _showMemoryDetail(memory),
+                                      onEdit: _isPatientView
+                                          ? null
+                                          : () => MemoryDetailActions.editMemory(
+                                                context,
+                                                memory: memory,
+                                                patientId: _patientId,
+                                                memoryRepository:
+                                                    _memoryRepository,
+                                                onEdited: (updated) {
+                                                  setState(() {
+                                                    final idx = _allMemories
+                                                        .indexWhere(
+                                                          (m) =>
+                                                              m.id == updated.id,
+                                                        );
+                                                    if (idx >= 0) {
+                                                      _allMemories[idx] =
+                                                          updated;
+                                                    }
+                                                    _applyFilters();
+                                                  });
+                                                },
+                                              ),
+                                      onDelete: _isPatientView
+                                          ? null
+                                          : () => MemoryDetailActions.deleteMemory(
+                                                context,
+                                                memory: memory,
+                                                patientId: _patientId,
+                                                memoryRepository:
+                                                    _memoryRepository,
+                                                onDeleted: () {
+                                                  setState(() {
+                                                    _allMemories.removeWhere(
+                                                      (m) => m.id == memory.id,
+                                                    );
+                                                    _applyFilters();
+                                                  });
+                                                },
+                                              ),
                                     );
                                   },
                                 ),

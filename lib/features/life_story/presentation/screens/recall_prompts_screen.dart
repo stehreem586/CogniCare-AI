@@ -53,7 +53,14 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null) _patientId = widget.patientId!;
+    if (widget.patientId != null && widget.patientId!.trim().isNotEmpty) {
+      _patientId = widget.patientId!;
+    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
+      _patientId =
+          AuthStateService.instance.currentUserProfile?.uid ??
+          AuthStateService.instance.currentFirebaseUser?.uid ??
+          '';
+    }
 
     // Demo prompts are only used when Firebase is not initialised (widget
     // tests). In the real app prompts come from Firestore and the patient's
@@ -65,15 +72,37 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
     }
     _prompts = _promptService.prompts;
 
-    _loadData();
+    if (!_isPatientView) {
+      _loadData();
+    } else {
+      _isLoading = false;
+    }
   }
 
   Future<void> _loadData() async {
     final list = await _memoryRepository.getMemories(patientId: _patientId);
     if (!_isPatientView && Firebase.apps.isNotEmpty) {
       final saved = await RecallPromptRepository.fetchAll(_patientId);
+      final cleaned = saved.map((prompt) {
+        if (prompt.status != 'sent' &&
+            RecallPromptService.isLegacyInvalidQuestion(prompt.question)) {
+          final matches = list.where((m) => m.id == prompt.memoryId);
+          if (matches.isNotEmpty) {
+            final replacement = _promptService.promptForMemory(
+              matches.first,
+              allMemories: list,
+            );
+            return replacement.copyWith(
+              id: prompt.id,
+              scheduledTime: prompt.scheduledTime,
+              status: prompt.status,
+            );
+          }
+        }
+        return prompt;
+      }).toList();
       _promptService.replaceAll(
-        _promptService.seedFromMemories(list, existing: saved),
+        _promptService.seedFromMemories(list, existing: cleaned),
       );
     }
     if (mounted) {
@@ -100,7 +129,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
             Icon(Icons.auto_awesome_rounded, color: Colors.amber, size: 20),
             SizedBox(width: 8),
             Expanded(
-              child: Text('New AI recall prompt generated from memories!'),
+              child: Text('New recall prompt generated from memories!'),
             ),
           ],
         ),
@@ -469,7 +498,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                 ),
               ),
 
-              // AI Button with sparkle icon
+              // Generate Button with sparkle icon
               GestureDetector(
                 onTap: _generateAIPrompt,
                 behavior: HitTestBehavior.opaque,
@@ -492,7 +521,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                       Icon(Icons.auto_awesome, color: Colors.white, size: 15),
                       SizedBox(width: 5),
                       Text(
-                        'AI',
+                        'Generate',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 13.5,

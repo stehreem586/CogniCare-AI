@@ -15,8 +15,14 @@ import '../widgets/people_tag_dialog.dart';
 class NewMemoryScreen extends StatefulWidget {
   final MemoryRepository? memoryRepository;
   final String? patientId;
+  final MemoryModel? existingMemory;
 
-  const NewMemoryScreen({super.key, this.memoryRepository, this.patientId});
+  const NewMemoryScreen({
+    super.key,
+    this.memoryRepository,
+    this.patientId,
+    this.existingMemory,
+  });
 
   @override
   State<NewMemoryScreen> createState() => _NewMemoryScreenState();
@@ -43,12 +49,22 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
 
   final List<String> _eras = const ['Childhood', 'Adulthood', 'Recent'];
 
+  bool get _isEditing => widget.existingMemory != null;
+
   @override
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    _titleController = TextEditingController();
-    _placeController = TextEditingController();
+    final existing = widget.existingMemory;
+    _titleController = TextEditingController(text: existing?.title ?? '');
+    _placeController = TextEditingController(text: existing?.place ?? '');
+    if (existing != null) {
+      _selectedDate = existing.date;
+      _selectedEra = _eras.contains(existing.era) ? existing.era : 'Childhood';
+      _taggedPeople = List<String>.from(existing.taggedPeople);
+      _illustrationKey = existing.illustrationKey;
+      _photoBase64 = existing.photoBase64;
+    }
   }
 
   @override
@@ -273,8 +289,10 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       _isSaving = true;
     });
 
+    final existing = widget.existingMemory;
     final targetPatientId =
         widget.patientId ??
+        existing?.patientId ??
         (Firebase.apps.isNotEmpty
             ? AuthStateService.instance.currentUserProfile?.uid
             : null) ??
@@ -284,10 +302,12 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
         (Firebase.apps.isNotEmpty
             ? AuthStateService.instance.currentFirebaseUser?.uid
             : null) ??
-        'caregiver_1';
+        (existing?.caregiverId.isNotEmpty == true
+            ? existing!.caregiverId
+            : 'caregiver_1');
 
-    final newMemory = MemoryModel(
-      id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+    final memoryToSave = MemoryModel(
+      id: existing?.id ?? 'mem_${DateTime.now().millisecondsSinceEpoch}',
       patientId: targetPatientId,
       caregiverId: caregiverId,
       title: _titleController.text.trim(),
@@ -296,12 +316,26 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       era: _selectedEra,
       illustrationKey: _illustrationKey,
       photoBase64: _photoBase64,
+      localImagePath: _photoBase64 == null && _illustrationKey == null
+          ? existing?.localImagePath
+          : null,
+      photoUrl: _photoBase64 == null && _illustrationKey == null
+          ? existing?.photoUrl
+          : null,
       taggedPeople: _taggedPeople,
-      createdAt: DateTime.now(),
+      audioPath: existing?.audioPath,
+      audioDurationSeconds: existing?.audioDurationSeconds ?? 0,
+      aiSuggestions: existing?.aiSuggestions ?? const [],
+      createdAt: existing?.createdAt ?? DateTime.now(),
+      isFavorite: existing?.isFavorite ?? false,
     );
 
     try {
-      await _memoryRepository.addMemory(memory: newMemory);
+      if (_isEditing) {
+        await _memoryRepository.updateMemory(memory: memoryToSave);
+      } else {
+        await _memoryRepository.addMemory(memory: memoryToSave);
+      }
 
       if (!mounted) return;
       setState(() {
@@ -310,14 +344,19 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
 
       SnackbarUtils.showSuccess(
         context,
-        'Memory saved successfully to life story!',
+        _isEditing
+            ? 'Memory updated successfully!'
+            : 'Memory saved successfully to life story!',
       );
 
-      // Pop and return true or push library
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.memoryLibrary,
-        arguments: {'patientId': targetPatientId},
-      );
+      if (_isEditing) {
+        Navigator.of(context).pop(memoryToSave);
+      } else {
+        Navigator.of(context).pushReplacementNamed(
+          AppRoutes.memoryLibrary,
+          arguments: {'patientId': targetPatientId},
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -355,9 +394,9 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
-          'New memory',
-          style: TextStyle(
+        title: Text(
+          _isEditing ? 'Edit memory' : 'New memory',
+          style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
             color: AppColors.titleNavy,
@@ -426,9 +465,9 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Save memory',
-                            style: TextStyle(
+                        : Text(
+                            _isEditing ? 'Update memory' : 'Save memory',
+                            style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.1,

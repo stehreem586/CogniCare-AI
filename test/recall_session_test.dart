@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cognicare_ai/features/life_story/data/datasources/recall_prompt_service.dart';
 import 'package:cognicare_ai/features/life_story/data/datasources/recall_session_service.dart';
 import 'package:cognicare_ai/features/life_story/data/models/memory_model.dart';
+import 'package:cognicare_ai/features/life_story/data/models/recall_prompt_model.dart';
 import 'package:cognicare_ai/features/life_story/data/models/recall_session_models.dart';
 
 MemoryModel _memory(
@@ -145,5 +147,167 @@ void main() {
     final lines = RecallSessionService.insights([newer, older]);
     expect(lines.any((l) => l.startsWith('Improving')), isTrue);
     expect(lines.any((l) => l.contains('Yes, I remember')), isTrue);
+  });
+
+  test('Do you remember includes sent prompts even without targetEntity or matching memory', () {
+    final sent = [
+      RecallPromptModel(
+        id: 'p1',
+        memoryId: '4',
+        memoryTitle: 'Graduation',
+        question: 'What was the most memorable part of Graduation?',
+        status: 'sent',
+        createdAt: DateTime(2026, 1, 1),
+      ),
+      RecallPromptModel(
+        id: 'p2',
+        memoryId: 'missing-mem',
+        memoryTitle: 'Childhood Home',
+        question: 'Do you remember your favorite childhood home?',
+        targetEntity: 'Lahore',
+        status: 'sent',
+        createdAt: DateTime(2026, 1, 2),
+      ),
+      RecallPromptModel(
+        id: 'p3',
+        memoryId: '1',
+        memoryTitle: "Eid at Nani's house",
+        question: 'Who made sheer khurma?',
+        targetEntity: 'Nani',
+        status: 'sent',
+        createdAt: DateTime(2026, 1, 3),
+      ),
+    ];
+
+    final questions = RecallSessionService.build(
+      mode: RecallSessionMode.doYouRemember,
+      memories: memories,
+      sentPrompts: sent,
+      random: Random(5),
+    );
+
+    final promptQuestions =
+        questions.where((q) => q.kind == QuestionKind.prompt).toList();
+    expect(promptQuestions.length, 3);
+    expect(promptQuestions[0].correctAnswer, 'Graduation');
+    expect(promptQuestions[1].correctAnswer, 'Lahore');
+    expect(promptQuestions[2].correctAnswer, 'Nani');
+  });
+
+  test('RecallPromptService generates factual same-category prompts without fabricated facts', () {
+    final service = RecallPromptService()..clear();
+    final testMemories = [
+      _memory('m1', 'Family Dinner', 'Islamabad', ['Sana', 'Papa', 'Zunnorain']),
+      _memory('m2', 'Lahore Fort', 'Lahore', ['Hamza']),
+      _memory('m3', 'Beach Walk', 'Karachi', ['Ayesha']),
+    ];
+
+    final allPeople = testMemories.expand((m) => m.taggedPeople).toSet();
+    final allPlaces = testMemories.map((m) => m.place).toSet();
+    final allTitles = testMemories.map((m) => m.title).toSet();
+
+    for (var i = 0; i < 12; i++) {
+      final p = service.generatePromptFromMemories(
+        testMemories,
+        random: Random(i),
+      );
+      expect(RecallPromptService.isLegacyInvalidQuestion(p.question), isFalse);
+      expect(p.targetEntity, isNotNull);
+      expect(p.suggestedAnswers.contains(p.targetEntity), isTrue);
+
+      final mem = testMemories.firstWhere((m) => m.id == p.memoryId);
+      if (mem.taggedPeople.contains(p.targetEntity)) {
+        // Person question: no places or titles in options, and no other people from same photo.
+        for (final opt in p.suggestedAnswers) {
+          expect(allPlaces.contains(opt), isFalse);
+          expect(allTitles.contains(opt), isFalse);
+          if (opt != p.targetEntity) {
+            expect(mem.taggedPeople.contains(opt), isFalse);
+          }
+        }
+      } else if (mem.place == p.targetEntity) {
+        // Place question: no people or titles in options.
+        for (final opt in p.suggestedAnswers) {
+          expect(allPeople.contains(opt), isFalse);
+          expect(allTitles.contains(opt), isFalse);
+        }
+      } else if (mem.title == p.targetEntity) {
+        // Event question: no people or places in options.
+        for (final opt in p.suggestedAnswers) {
+          expect(allPeople.contains(opt), isFalse);
+          expect(allPlaces.contains(opt), isFalse);
+        }
+      }
+    }
+  });
+
+  test('Legacy invalid sent prompts are replaced with accurate memory questions', () {
+    final testMemories = [
+      _memory('m1', 'Family Dinner', 'Islamabad', ['Sana', 'Papa', 'Zunnorain']),
+    ];
+    final legacySent = [
+      RecallPromptModel(
+        id: 'legacy-1',
+        memoryId: 'm1',
+        memoryTitle: 'Family Dinner',
+        question: "What was Sana's favorite dish that was cooked during family gatherings?",
+        targetEntity: 'Sana',
+        status: 'sent',
+        createdAt: DateTime(2026, 1, 1),
+      ),
+    ];
+
+    final questions = RecallSessionService.build(
+      mode: RecallSessionMode.doYouRemember,
+      memories: testMemories,
+      sentPrompts: legacySent,
+      random: Random(7),
+    );
+
+    expect(questions.length, 1);
+    final q = questions.first;
+    expect(RecallPromptService.isLegacyInvalidQuestion(q.prompt), isFalse);
+    expect(q.options.contains(q.correctAnswer), isTrue);
+    expect(q.options.contains('Islamabad'), isFalse);
+    expect(q.options.contains('Papa'), isFalse);
+    expect(q.options.contains('Zunnorain'), isFalse);
+  });
+
+  test('Generated questions do not repeat place when title already contains it', () {
+    final service = RecallPromptService()..clear();
+    final universityMemory = [
+      _memory(
+        'u1',
+        'Visit to Islamic University',
+        'Islamic University',
+        ['Wajeeha'],
+      ),
+    ];
+
+    for (var i = 0; i < 6; i++) {
+      final prompt = service.generatePromptFromMemories(
+        universityMemory,
+        random: Random(i),
+      );
+      expect(
+        prompt.question.contains('in Islamic University'),
+        isFalse,
+      );
+      if (prompt.targetEntity == 'Islamic University') {
+        expect(prompt.question.contains('Islamic University'), isFalse);
+      }
+    }
+
+    final sessionQuestions = RecallSessionService.build(
+      mode: RecallSessionMode.doYouRemember,
+      memories: universityMemory,
+      random: Random(1),
+    );
+    expect(sessionQuestions.length, 1);
+    final sq = sessionQuestions.first;
+    expect(sq.prompt.contains('in Islamic University'), isFalse);
+    if (sq.kind == QuestionKind.place) {
+      expect(sq.prompt, 'Where was this photo taken?');
+    }
   });
 }

@@ -16,6 +16,7 @@ import '../features/caregiver/presentation/screens/link_requests_screen.dart';
 import '../core/widgets/role_guard.dart';
 import '../features/adaptive_therapy/assessment_module.dart';
 import '../features/adaptive_therapy/data/models/therapy_models.dart';
+import '../features/life_story/data/models/memory_model.dart';
 import '../features/life_story/presentation/screens/life_story_hub_screen.dart';
 import '../features/life_story/presentation/screens/new_memory_screen.dart';
 import '../features/life_story/presentation/screens/memory_library_screen.dart';
@@ -111,7 +112,10 @@ class AppRoutes {
     newMemory: (context) {
       final args = ModalRoute.of(context)?.settings.arguments;
       final map = args is Map ? args : const {};
-      return NewMemoryScreen(patientId: map['patientId'] as String?);
+      return NewMemoryScreen(
+        patientId: map['patientId'] as String?,
+        existingMemory: map['existingMemory'] as MemoryModel?,
+      );
     },
     memoryLibrary: (context) {
       final args = ModalRoute.of(context)?.settings.arguments;

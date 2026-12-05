@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/models/memory_model.dart';
+import 'memory_detail_actions.dart';
 import 'memory_illustration.dart';
 
 /// Reusable timeline item widget rendering a continuous vertical timeline
@@ -8,8 +9,11 @@ class TimelineItemCard extends StatelessWidget {
   final MemoryModel memory;
   final bool isFirst;
   final bool isLast;
-  final int patientBirthYear;
+  final int? patientBirthYear;
+  final DateTime? patientBirthDate;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const TimelineItemCard({
     super.key,
@@ -17,8 +21,35 @@ class TimelineItemCard extends StatelessWidget {
     this.isFirst = false,
     this.isLast = false,
     this.patientBirthYear = 1983,
+    this.patientBirthDate,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
   });
+
+  /// Computes the patient's age at [memoryDate] using [birthDate] (exact
+  /// month/day) or [birthYear], returning null if birth info is unknown or
+  /// the memory predates the patient's birth.
+  static int? calculateAge(
+    DateTime memoryDate, {
+    DateTime? birthDate,
+    int? birthYear,
+  }) {
+    if (birthDate != null) {
+      var age = memoryDate.year - birthDate.year;
+      if (memoryDate.month < birthDate.month ||
+          (memoryDate.month == birthDate.month &&
+              memoryDate.day < birthDate.day)) {
+        age -= 1;
+      }
+      return age < 0 ? null : age;
+    }
+    if (birthYear != null) {
+      final age = memoryDate.year - birthYear;
+      return age < 0 ? null : age;
+    }
+    return null;
+  }
 
   Color _getEraColor(String era) {
     switch (era.toLowerCase()) {
@@ -62,10 +93,11 @@ class TimelineItemCard extends StatelessWidget {
     }
   }
 
-  int _calculateAge(DateTime date) {
-    final age = date.year - patientBirthYear;
-    return age > 0 ? age : 0;
-  }
+  int? _calculateAge(DateTime date) => calculateAge(
+        date,
+        birthDate: patientBirthDate,
+        birthYear: patientBirthYear,
+      );
 
   String _formatSubtitle(MemoryModel memory) {
     final hasPlace = memory.place.isNotEmpty;
@@ -114,7 +146,9 @@ class TimelineItemCard extends StatelessWidget {
                 children: [
                   // Year & Age Badge
                   Text(
-                    '${memory.date.year} • Age $age',
+                    age != null
+                        ? '${memory.date.year} • Age $age'
+                        : '${memory.date.year}',
                     style: TextStyle(
                       color: eraColor,
                       fontSize: 13.5,
@@ -211,6 +245,16 @@ class TimelineItemCard extends StatelessWidget {
                                 ],
                               ),
                             ),
+
+                            if (onEdit != null || onDelete != null)
+                              Positioned(
+                                top: 10,
+                                right: 10,
+                                child: MemoryCardActionOverlay(
+                                  onEdit: onEdit,
+                                  onDelete: onDelete,
+                                ),
+                              ),
                           ],
                         ),
                       ),

@@ -9,6 +9,7 @@ import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
 import '../widgets/life_story_bottom_bar.dart';
 import '../widgets/memory_card.dart';
+import '../widgets/memory_detail_actions.dart';
 import '../../data/datasources/recall_session_repository.dart';
 import '../../data/datasources/recall_session_service.dart';
 import 'recall_progress_screen.dart';
@@ -308,6 +309,29 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                       ),
                     ),
                   ],
+                  if (!_isPatientView) ...[
+                    const SizedBox(height: 22),
+                    MemoryDetailActions(
+                      memory: memory,
+                      patientId: _patientId,
+                      memoryRepository: _memoryRepository,
+                      onEdited: (updated) {
+                        setState(() {
+                          final idx = _memories.indexWhere(
+                            (m) => m.id == updated.id,
+                          );
+                          if (idx >= 0) {
+                            _memories[idx] = updated;
+                          }
+                        });
+                      },
+                      onDeleted: () {
+                        setState(() {
+                          _memories.removeWhere((m) => m.id == memory.id);
+                        });
+                      },
+                    ),
+                  ],
                 ],
               ),
             );
@@ -438,6 +462,48 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                                       child: MemoryCard(
                                         memory: memory,
                                         onTap: () => _showMemoryDetail(memory),
+                                        onEdit: _isPatientView
+                                            ? null
+                                            : () =>
+                                                  MemoryDetailActions.editMemory(
+                                                    context,
+                                                    memory: memory,
+                                                    patientId: _patientId,
+                                                    memoryRepository:
+                                                        _memoryRepository,
+                                                    onEdited: (updated) {
+                                                      setState(() {
+                                                        final idx = _memories
+                                                            .indexWhere(
+                                                              (m) =>
+                                                                  m.id ==
+                                                                  updated.id,
+                                                            );
+                                                        if (idx >= 0) {
+                                                          _memories[idx] =
+                                                              updated;
+                                                        }
+                                                      });
+                                                    },
+                                                  ),
+                                        onDelete: _isPatientView
+                                            ? null
+                                            : () =>
+                                                  MemoryDetailActions.deleteMemory(
+                                                    context,
+                                                    memory: memory,
+                                                    patientId: _patientId,
+                                                    memoryRepository:
+                                                        _memoryRepository,
+                                                    onDeleted: () {
+                                                      setState(() {
+                                                        _memories.removeWhere(
+                                                          (m) =>
+                                                              m.id == memory.id,
+                                                        );
+                                                      });
+                                                    },
+                                                  ),
                                       ),
                                     );
                                   },

@@ -157,6 +157,16 @@ class _AssessmentShellState extends State<_AssessmentShell> {
       const SizedBox.shrink(),
       _MoreAssessmentTab(
         onReports: () => _setTab(TherapyModuleTab.reports.index),
+        onMemoryActivities: () => Navigator.of(
+          context,
+          rootNavigator: true,
+        ).pushNamed(
+          AppRoutes.recallPrompts,
+          arguments: {
+            'patientId': widget.load.patientId,
+            'readOnly': true,
+          },
+        ),
       ),
     ];
 
@@ -168,8 +178,12 @@ class _AssessmentShellState extends State<_AssessmentShell> {
 }
 
 class _MoreAssessmentTab extends StatelessWidget {
-  const _MoreAssessmentTab({required this.onReports});
+  const _MoreAssessmentTab({
+    required this.onReports,
+    required this.onMemoryActivities,
+  });
   final VoidCallback onReports;
+  final VoidCallback onMemoryActivities;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -189,6 +203,12 @@ class _MoreAssessmentTab extends StatelessWidget {
           label: 'Assessment reports',
           icon: Icons.history_rounded,
           onPressed: onReports,
+        ),
+        const SizedBox(height: 14),
+        _MoreButton(
+          label: 'Memory activities',
+          icon: Icons.psychology_rounded,
+          onPressed: onMemoryActivities,
         ),
       ],
     ),
