@@ -83,9 +83,9 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
         ];
       case AssessmentActivityKind.numericalSequence:
         return const [
-          _Question('In 2, 7, 4, 9, which number was third?', ['2', '7', '4', '9'], 2),
-          _Question('In 5, 1, 8, 3, which number was second?', ['5', '1', '8', '3'], 1),
-          _Question('In 6, 2, 9, 4, which number was last?', ['6', '2', '9', '4'], 3),
+          _Question('Which number was third?', ['2', '7', '4', '9'], 2, studyContent: '2   7   4   9'),
+          _Question('Which number was second?', ['5', '1', '8', '3'], 1, studyContent: '5   1   8   3'),
+          _Question('Which number was last?', ['6', '2', '9', '4'], 3, studyContent: '6   2   9   4'),
         ];
       case AssessmentActivityKind.objectLocation:
         return const [
@@ -133,6 +133,8 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
       _correct = updatedCorrect;
       _questionIndex++;
       _selected = null;
+      // Sequences are shown once, then hidden before the question appears.
+      _isStudying = _questions[_questionIndex].studyContent != null;
     });
   }
 
@@ -248,7 +250,7 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
     }
     final text = switch (widget.definition.kind) {
       AssessmentActivityKind.story => 'Lina carried a blue basket to the market. She bought oranges and bread, then met Omar near the fountain.',
-      AssessmentActivityKind.numericalSequence => '2   7   4   9',
+      AssessmentActivityKind.numericalSequence => _questions[_questionIndex].studyContent ?? '',
       AssessmentActivityKind.objectLocation => 'Cup: top left\nKey: top right\nLeaf: bottom left\nClock: bottom right',
       AssessmentActivityKind.patternRecall => 'Blue   Red   Blue\nCircle   Triangle   Square\nStar   Heart   Star',
       AssessmentActivityKind.everydayObjects => 'Cup   Clock   Book   Bag',
@@ -475,10 +477,13 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
   }
 
 class _Question {
-  const _Question(this.prompt, this.options, this.correctIndex);
+  const _Question(this.prompt, this.options, this.correctIndex, {this.studyContent});
   final String prompt;
   final List<String> options;
   final int correctIndex;
+
+  /// Material shown before this question and hidden while it is answered.
+  final String? studyContent;
 }
 
 class _AnswerButton extends StatelessWidget {
