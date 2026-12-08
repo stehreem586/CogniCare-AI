@@ -6,11 +6,13 @@ import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../../core/widgets/cognicare_bottom_bar.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../../authentication/data/repositories/auth_repository_impl.dart';
 import '../../../profile/data/models/health_profile.dart';
 import '../../../profile/data/models/user_profile.dart';
+import '../../../profile/data/repositories/profile_repository_impl.dart';
 import '../../data/repositories/caregiver_repository_impl.dart';
 import '../widgets/patient_summary_card.dart';
 
@@ -27,6 +29,7 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
   List<UserProfile> _linkedPatients = [];
   String _caregiverName = 'Caregiver';
   String _caregiverId = '';
+  String? _photo;
   final Map<String, Future<HealthProfile?>> _stageFutures = {};
 
   @override
@@ -44,8 +47,17 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
       try {
         final patients = await CaregiverRepositoryImpl()
             .getLinkedPatientProfiles(caregiverId: _caregiverId);
+        String? photo;
+        try {
+          final own = await ProfileRepositoryImpl().getUserProfile(
+            uid: _caregiverId,
+          );
+          photo = own?.photoBase64;
+          if (own != null && own.name.isNotEmpty) _caregiverName = own.name;
+        } catch (_) {}
         if (mounted) {
           setState(() {
+            _photo = photo;
             _linkedPatients = patients;
             _isLoading = false;
           });
@@ -193,156 +205,112 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final count = _linkedPatients.length;
     return Scaffold(
+      extendBody: true,
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Caregiver Dashboard'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.person_rounded, color: AppColors.primary),
-            tooltip: 'Profile',
-            onPressed: () {
-              Navigator.pushNamed(context, AppRoutes.caregiverProfile);
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded, color: Colors.red),
-            tooltip: 'Logout',
-            onPressed: _handleLogout,
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const AppLoader(message: 'Loading dashboard...')
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 26,
-                          backgroundColor: AppColors.primaryLight,
-                          child: Icon(
-                            Icons.support_agent_rounded,
-                            color: AppColors.primary,
-                            size: 30,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Welcome, $_caregiverName!',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.titleNavy,
-                                ),
-                              ),
-                              const Text(
-                                'Caregiver Portal',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: AppColors.brandTeal,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+      body: AppBackdrop(
+        child: SafeArea(
+          child: _isLoading
+              ? const AppLoader(message: 'Loading dashboard...')
+              : RefreshIndicator(
+                  onRefresh: _loadDashboardData,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
                     ),
-                    const SizedBox(height: 20),
-                    _CaregiverWelcomeHero(
-                      caregiverName: _caregiverName,
-                      linkedPatientCount: _linkedPatients.length,
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Linked Patients',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.titleNavy,
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
+                    children: [
+                      Row(
+                        children: [
+                          AppAvatar(
+                            name: _caregiverName,
+                            photoBase64: _photo,
+                            size: 56,
+                            gradient: AppGradients.teal,
                           ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: _showLinkPatientDialog,
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Link Patient'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppFormat.greeting(),
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  AppFormat.firstName(
+                                    _caregiverName,
+                                    fallback: 'Caregiver',
+                                  ),
+                                  style: const TextStyle(
+                                    color: AppColors.titleNavy,
+                                    fontSize: 27,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: _linkedPatients.isEmpty
-                          ? const Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.people_outline_rounded,
-                                    size: 64,
-                                    color: AppColors.textMuted,
-                                  ),
-                                  SizedBox(height: 12),
-                                  Text(
-                                    'No linked patients yet.',
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
+                          IconButton(
+                            tooltip: 'Logout',
+                            onPressed: _handleLogout,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.white,
+                            ),
+                            icon: const Icon(
+                              Icons.logout_rounded,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      AppHeroCard(
+                        eyebrow: 'CAREGIVER PORTAL',
+                        title: count == 0
+                            ? 'Link your first\npatient'
+                            : 'You are caring for\n$count ${count == 1 ? 'patient' : 'patients'}',
+                        subtitle:
+                            'Follow memory progress, manage life stories and support daily care.',
+                        buttonLabel: 'Link a patient',
+                        onPressed: _showLinkPatientDialog,
+                      ),
+                      const SizedBox(height: 26),
+                      const AppSectionTitle('Your patients'),
+                      const SizedBox(height: 12),
+                      if (_linkedPatients.isEmpty)
+                        const AppEmptyState(
+                          icon: Icons.people_outline_rounded,
+                          title: 'No linked patients yet',
+                          message:
+                              'Tap "Link a patient" and enter their email. They will be asked to approve your request.',
+                        )
+                      else
+                        for (final patient in _linkedPatients)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: FutureBuilder<HealthProfile?>(
+                              future: _stageFutures.putIfAbsent(
+                                patient.uid,
+                                () => CaregiverRepositoryImpl()
+                                    .getPatientHealthProfile(
+                                      patientId: patient.uid,
                                     ),
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    'Click "Link Patient" above to link a patient by email.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: AppColors.textMuted,
-                                      fontSize: 13.5,
-                                    ),
-                                  ),
-                                ],
                               ),
-                            )
-                          : ListView.separated(
-                              physics: const BouncingScrollPhysics(),
-                              itemCount: _linkedPatients.length,
-                              separatorBuilder: (context, index) =>
-                                  const SizedBox(height: 14),
-                              itemBuilder: (context, index) {
-                                final patient = _linkedPatients[index];
-                                final stageFuture = _stageFutures.putIfAbsent(
-                                  patient.uid,
-                                  () => CaregiverRepositoryImpl()
-                                      .getPatientHealthProfile(
-                                        patientId: patient.uid,
-                                      ),
-                                );
-                                return FutureBuilder<HealthProfile?>(
-                                  future: stageFuture,
-                                  builder: (context, snapshot) {
-                                    return PatientSummaryCard(
+                              builder: (context, snapshot) {
+                                return PatientSummaryCard(
                                   patientName: patient.name,
+                                  photoBase64: patient.photoBase64,
                                   dementiaStage:
                                       snapshot.data?.dementiaStage ??
                                       'Unspecified',
-                                  relationship: 'Linked Patient',
+                                  relationship: 'Linked patient',
                                   onViewDetails: () {
                                     Navigator.pushNamed(
                                       context,
@@ -351,15 +319,14 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                                     );
                                   },
                                 );
-                                  },
-                                );
                               },
                             ),
-                    ),
-                  ],
+                          ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
+        ),
+      ),
       bottomNavigationBar: CogniCareBottomBar(
         currentIndex: _selectedBottomIndex,
         isCaregiver: true,
@@ -377,135 +344,6 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
             });
           }
         },
-      ),
-    );
-  }
-}
-
-class _CaregiverWelcomeHero extends StatelessWidget {
-  const _CaregiverWelcomeHero({
-    required this.caregiverName,
-    required this.linkedPatientCount,
-  });
-
-  final String caregiverName;
-  final int linkedPatientCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final patientLabel = linkedPatientCount == 1 ? 'patient' : 'patients';
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 150),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFEAF5FF), Color(0xFFF2FBF8)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -28,
-              top: -42,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: 0.08),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 34,
-              bottom: -54,
-              child: Container(
-                width: 118,
-                height: 118,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.brandTeal.withValues(alpha: 0.10),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'A little care goes a long way',
-                          style: TextStyle(
-                            color: AppColors.titleNavy,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          'Have a meaningful day, $caregiverName. Your support helps every memory matter.',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 13,
-                            height: 1.35,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '$linkedPatientCount linked $patientLabel',
-                          style: const TextStyle(
-                            color: AppColors.brandTeal,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.10),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          Icons.favorite_rounded,
-                          size: 48,
-                          color: AppColors.brandTeal.withValues(alpha: 0.18),
-                        ),
-                        const Icon(
-                          Icons.volunteer_activism_rounded,
-                          size: 38,
-                          color: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

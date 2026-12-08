@@ -23,19 +23,20 @@ class AppTheme {
     );
 
     return base.copyWith(
-      scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+      scaffoldBackgroundColor: AppColors.bgGradientTop,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.bgGradientTop,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: AppColors.titleNavy,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
-        centerTitle: true,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
         iconTheme: IconThemeData(color: AppColors.titleNavy),
         titleTextStyle: TextStyle(
           color: AppColors.titleNavy,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
         ),
       ),
       cardTheme: CardThemeData(
@@ -43,9 +44,9 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
           side: const BorderSide(
-            color: AppColors.border,
+            color: Color(0xFFE2EEF8),
             width: 1.2,
           ),
         ),

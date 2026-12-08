@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -198,7 +199,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       appBar: AppBar(
         title: const Text('Emergency Contacts'),
       ),
-      body: _targetUid.isEmpty
+      body: AppBackdrop(child: _targetUid.isEmpty
           ? const AppLoader(message: 'Loading contacts...')
           : StreamBuilder<List<EmergencyContact>>(
               stream: ProfileRepositoryImpl().streamEmergencyContacts(uid: _targetUid),
@@ -290,7 +291,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                   ),
                 );
               },
-            ),
+            )),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -88,7 +89,7 @@ class _LinkRequestsScreenState extends State<LinkRequestsScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(title: const Text('Caregiver Access')),
-      body: _patientId.isEmpty
+      body: AppBackdrop(child: _patientId.isEmpty
           ? const AppErrorWidget(message: 'Please sign in again.')
           : StreamBuilder<List<LinkRequest>>(
               stream: _repository.streamPendingRequests(patientId: _patientId),
@@ -153,7 +154,7 @@ class _LinkRequestsScreenState extends State<LinkRequestsScreen> {
                   },
                 );
               },
-            ),
+            )),
     );
   }
 

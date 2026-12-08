@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../../core/widgets/email_verification_banner.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -120,21 +121,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
       ),
       body: _isLoading
           ? const AppLoader(message: 'Loading profile...')
-          : Container(
-              width: double.infinity,
-              height: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.bgGradientTop,
-                    Color(0xFFF7FAFD),
-                    AppColors.bgGradientBottom,
-                  ],
-                  stops: [0.0, 0.35, 1.0],
-                ),
-              ),
+          : AppBackdrop(
               child: SafeArea(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -210,6 +197,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       ),
                       ProfileMenuItemCard(
                         icon: Icons.contact_phone_outlined,
+                        gradient: AppGradients.amber,
                         title: 'Emergency Contacts',
                         subtitle: 'Family & primary medical contacts',
                         onTap: () {
@@ -222,6 +210,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       ),
                       ProfileMenuItemCard(
                         icon: Icons.people_outline_rounded,
+                        gradient: AppGradients.teal,
                         title: 'Caregiver Access',
                         subtitle: 'Approve requests and manage who can see your data',
                         onTap: () {
