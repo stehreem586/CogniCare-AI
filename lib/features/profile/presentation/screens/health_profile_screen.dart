@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -133,7 +134,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
       appBar: AppBar(
         title: const Text('Health Information'),
       ),
-      body: _isLoading
+      body: AppBackdrop(child: _isLoading
           ? const AppLoader(message: 'Loading health profile...')
           : SafeArea(
               child: SingleChildScrollView(
@@ -220,7 +221,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                   ),
                 ),
               ),
-            ),
+            )),
     );
   }
 }

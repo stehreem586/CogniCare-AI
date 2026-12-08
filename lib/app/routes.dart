@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/constants/role_constants.dart';
 import '../features/authentication/presentation/screens/splash_screen.dart';
-import '../features/authentication/presentation/screens/role_selection_screen.dart';
 import '../features/authentication/presentation/screens/login_screen.dart';
 import '../features/authentication/presentation/screens/signup_screen.dart';
 import '../features/authentication/presentation/screens/forgot_password_screen.dart';
@@ -13,6 +12,7 @@ import '../features/profile/presentation/screens/edit_patient_profile_screen.dar
 import '../features/caregiver/presentation/screens/caregiver_dashboard.dart';
 import '../features/caregiver/presentation/screens/linked_patient_screen.dart';
 import '../features/caregiver/presentation/screens/link_requests_screen.dart';
+import '../features/patient/presentation/screens/patient_dashboard.dart';
 import '../core/widgets/role_guard.dart';
 import '../features/adaptive_therapy/assessment_module.dart';
 import '../features/adaptive_therapy/data/models/therapy_models.dart';
@@ -29,7 +29,6 @@ class AppRoutes {
   AppRoutes._();
 
   static const String splash = '/';
-  static const String roleSelection = '/role-selection';
   static const String login = '/login';
   static const String signup = '/signup';
   static const String forgotPassword = '/forgot-password';
@@ -41,7 +40,13 @@ class AppRoutes {
   static const String caregiverDashboard = '/caregiver-dashboard';
   static const String linkedPatient = '/linked-patient';
   static const String linkRequests = '/link-requests';
+  /// The patient's home (dashboard). The older name `adaptiveTherapy` is kept
+  /// so existing code and tests keep working.
   static const String adaptiveTherapy = '/adaptive-therapy';
+  static const String patientHome = adaptiveTherapy;
+
+  /// The Module 3 memory check-up (reports and sessions).
+  static const String assessment = '/assessment';
   static const String lifeStoryHub = '/life-story-hub';
   static const String newMemory = '/new-memory';
   static const String memoryLibrary = '/memory-library';
@@ -51,7 +56,6 @@ class AppRoutes {
 
   static Map<String, WidgetBuilder> get routes => {
     splash: (context) => const SplashScreen(),
-    roleSelection: (context) => const RoleSelectionScreen(),
     login: (context) => const LoginScreen(),
     signup: (context) {
       final args = ModalRoute.of(context)?.settings.arguments;
@@ -151,10 +155,17 @@ class AppRoutes {
         readOnly: map['readOnly'] == true,
       );
     },
-    adaptiveTherapy: (context) {
+    adaptiveTherapy: (context) => const RoleGuard(
+      allowedRole: 'patient',
+      child: PatientDashboard(),
+    ),
+    assessment: (context) {
       final tab = ModalRoute.of(context)?.settings.arguments;
-      return AssessmentModule(
-        initialTab: tab is TherapyModuleTab ? tab : TherapyModuleTab.home,
+      return RoleGuard(
+        allowedRole: 'patient',
+        child: AssessmentModule(
+          initialTab: tab is TherapyModuleTab ? tab : TherapyModuleTab.home,
+        ),
       );
     },
   };

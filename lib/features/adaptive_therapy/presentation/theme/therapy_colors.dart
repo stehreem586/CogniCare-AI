@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 class TherapyColors {
   TherapyColors._();
 
-  static const Color navy = Color(0xFF123A63);
-  static const Color navySoft = Color(0xFF1A4A7A);
-  static const Color primary = Color(0xFF2B9FE0);
-  static const Color primaryDark = Color(0xFF1A86C8);
+  static const Color navy = Color(0xFF0A3967);
+  static const Color navySoft = Color(0xFF143558);
+  static const Color primary = Color(0xFF0A60C2);
+  static const Color primaryDark = Color(0xFF074393);
   static const Color teal = Color(0xFF2EC4A0);
   static const Color tealDark = Color(0xFF1DB978);
   static const Color text = Color(0xFF1E3A5F);
   static const Color muted = Color(0xFF7A90A8);
   static const Color body = Color(0xFF5B738C);
-  static const Color border = Color(0xFFE6EEF6);
-  static const Color bgTop = Color(0xFFF3F8FD);
+  static const Color border = Color(0xFFE2EEF8);
+  static const Color bgTop = Color(0xFFF2F8FE);
   static const Color bgBottom = Color(0xFFFFFFFF);
   static const Color cardMint = Color(0xFFECF8F4);
   static const Color cardBlue = Color(0xFFECF5FC);
@@ -35,6 +35,6 @@ class TherapyGradients {
   );
 
   static const LinearGradient primaryButton = LinearGradient(
-    colors: [Color(0xFF2BB0E8), Color(0xFF1A86C8)],
+    colors: [Color(0xFF0A60C2), Color(0xFF074393)],
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -190,7 +191,7 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
       appBar: AppBar(
         title: const Text('Edit Profile'),
       ),
-      body: _isLoading
+      body: AppBackdrop(child: _isLoading
           ? const AppLoader(message: 'Loading profile data...')
           : SafeArea(
               child: SingleChildScrollView(
@@ -256,7 +257,7 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
                   ),
                 ),
               ),
-            ),
+            )),
     );
   }
 }
