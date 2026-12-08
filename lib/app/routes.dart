@@ -21,6 +21,7 @@ import '../features/life_story/presentation/screens/life_timeline_screen.dart';
 import '../features/life_story/presentation/screens/relationship_map_screen.dart';
 import '../features/life_story/presentation/screens/recall_prompts_screen.dart';
 import '../features/profile/data/models/user_profile.dart';
+import '../features/emotion_analysis/emotion_analysis_module.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -44,6 +45,8 @@ class AppRoutes {
   static const String lifeTimeline = '/life-timeline';
   static const String relationshipMap = '/relationship-map';
   static const String recallPrompts = '/recall-prompts';
+  static const String emotionCheckIn = '/emotion-check-in';
+  static const String emotionHistory = '/emotion-history';
 
   static Map<String, WidgetBuilder> get routes => {
     splash: (context) => const SplashScreen(),
@@ -125,6 +128,8 @@ class AppRoutes {
         readOnly: map['readOnly'] == true,
       );
     },
+    emotionCheckIn: (context) => EmotionAnalysisModule.checkInFromRoute(context),
+    emotionHistory: (context) => EmotionAnalysisModule.historyFromRoute(context),
     adaptiveTherapy: (context) {
       final tab = ModalRoute.of(context)?.settings.arguments;
       return AssessmentModule(

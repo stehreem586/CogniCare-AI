@@ -1,0 +1,22 @@
+{
+  "dataset": "RAVDESS speech, speaker-independent (train actors 1-18, test actors 19-24)",
+  "n_test": 264,
+  "classes": [
+    "calm",
+    "happy",
+    "sad",
+    "angry",
+    "anxious"
+  ],
+  "encoder": "superb/hubert-large-superb-er",
+  "selected_layer": 14,
+  "cv_macro_f1": 0.8015,
+  "trained_head": {
+    "accuracy": 0.7841,
+    "macro_f1": 0.7712
+  },
+  "baseline_offtheshelf_4class": {
+    "accuracy": 0.375,
+    "note": "same model's own classifier head, 240 RAVDESS clips"
+  }
+}

@@ -1,0 +1,193 @@
+split,label,text
+dev,happy,My granddaughter came to see me today and we had cake together.
+dev,happy,I love it when the sun comes through the window in the morning.
+dev,happy,We sang my favourite old songs at the centre and I joined in.
+dev,happy,What a lovely day. My son phoned me and made me laugh.
+dev,happy,I found my wedding photo and it made me smile.
+dev,happy,The nurse said I did very well on my puzzle today!
+dev,happy,I'm so pleased the garden is full of roses again.
+dev,happy,It was wonderful to have tea with my old friend Margaret.
+test,happy,My daughter brought the children and they gave me a big hug.
+test,happy,I had a really nice walk in the park with my husband.
+test,happy,Oh I enjoyed the music this afternoon so much.
+test,happy,I won at cards today and everybody clapped for me.
+test,happy,It makes me so happy to see the birds on the feeder.
+test,happy,The new baby in the family is beautiful. I held her today.
+test,happy,I feel great today and I ate a good breakfast.
+test,happy,My sister visited and we talked about when we were young. It was lovely.
+test,happy,I am grateful for my family. They take good care of me.
+test,happy,We went to the seaside and I had an ice cream!
+test,happy,Thank you for helping me. I am having a very good day.
+test,happy,I laughed so much at the funny film this evening.
+test,happy,Everyone remembered my birthday and I got flowers.
+test,happy,I like this music very much. It reminds me of dancing with my wife.
+test,happy,The dog came to visit the home today and I stroked him. What a joy.
+test,happy,I baked biscuits with my grandson and they turned out perfect.
+dev,calm,I am sitting in my chair having a cup of tea.
+dev,calm,I slept well last night and I feel rested.
+dev,calm,Nothing much happened today. I read the newspaper.
+dev,calm,I'm okay. Just resting after lunch.
+dev,calm,I watered the plants and then had a quiet afternoon.
+dev,calm,Everything is fine. The carer helped me get dressed.
+dev,calm,I am feeling relaxed this evening.
+dev,calm,I had soup for lunch and now I am watching television.
+test,calm,I feel peaceful sitting here by the window.
+test,calm,I'm fine thank you. I had my tablets with breakfast.
+test,calm,It has been an ordinary day. I folded the laundry.
+test,calm,I am comfortable in bed and ready to sleep.
+test,calm,The house is quiet and I am listening to the radio.
+test,calm,I went for my usual short walk and came back home.
+test,calm,I feel settled today. Nothing to worry about.
+test,calm,We had chicken for dinner. It was alright.
+test,calm,I am just sitting in the garden enjoying the fresh air quietly.
+test,calm,Today is Tuesday and I have my lunch at twelve.
+test,calm,I am doing well. I had a bath this morning.
+test,calm,I am calm. My daughter is coming tomorrow.
+test,calm,I did a little knitting and had a nap.
+test,calm,The weather is mild and I am resting.
+test,calm,I had a shower and now I am having my breakfast.
+test,calm,I feel steady and at ease this afternoon.
+dev,sad,I miss my husband so much since he died.
+dev,sad,Nobody came to visit me this week. I feel lonely.
+dev,sad,I cried this morning when I looked at old photos.
+dev,sad,I feel useless now that I can't do things for myself.
+dev,sad,My friends have all gone and I am on my own.
+dev,sad,I feel down and I don't want to get out of bed.
+dev,sad,I used to be a teacher and now I can't even read a book. It makes me sad.
+dev,sad,I wish my children lived closer. I miss them.
+test,sad,I feel so sad today and I don't know why.
+test,sad,My cat died last year and I still think about her every day.
+test,sad,It is hard getting old. I feel very low.
+test,sad,I'm so lonely in the evenings when everyone leaves.
+test,sad,I had to give up my house and I miss my garden terribly.
+test,sad,I feel empty inside. Nothing makes me happy any more.
+test,sad,My son didn't call on my birthday. I am heartbroken.
+test,sad,I keep thinking about my mother and I start crying.
+test,sad,I am tired of everything. What is the point.
+test,sad,It hurts that I can't remember my grandchildren's names. I feel like a burden.
+test,sad,I sat alone all day and nobody talked to me.
+test,sad,I feel hopeless about getting better.
+test,sad,I lost my brother last month and I can't stop grieving.
+test,sad,I am unhappy here. I want my old life back.
+test,sad,Everyone is busy and I feel forgotten.
+test,sad,I feel so alone since my wife passed away.
+dev,angry,Stop taking my things! Leave my bag alone!
+dev,angry,I am furious that they moved my chair again.
+dev,angry,Don't tell me what to do. I am not a child.
+dev,angry,I hate this food. It is disgusting.
+dev,angry,That woman keeps shouting at me and it makes me mad.
+dev,angry,Why won't anybody listen to me? I'm so annoyed.
+dev,angry,I am fed up with being told to take tablets all the time.
+dev,angry,Get out of my room right now!
+test,angry,I am so angry that they locked the door.
+test,angry,Who took my glasses? This is outrageous!
+test,angry,I'm sick of this place and these stupid rules.
+test,angry,You are lying to me and I won't stand for it!
+test,angry,It makes me furious when they talk about me like I'm not here.
+test,angry,Leave me alone. I don't want your help!
+test,angry,I am really irritated with the noise all night.
+test,angry,I shouted at the carer because she was rude to me.
+test,angry,They stole my money and nobody cares. I'm livid.
+test,angry,I hate being treated like this.
+test,angry,I'm cross that my son sold my car without asking me.
+test,angry,This is ridiculous. I told them three times already!
+test,angry,Don't touch me! Go away!
+test,angry,I am so frustrated that nobody fixes the heating.
+test,angry,How dare they throw away my letters.
+test,angry,I am angry with my daughter for putting me in this home.
+dev,anxious,I am scared to be on my own tonight.
+dev,anxious,I'm worried something bad is going to happen.
+dev,anxious,I feel nervous about going to the hospital tomorrow.
+dev,anxious,I keep hearing noises and it frightens me.
+dev,anxious,My heart is racing and I can't calm down.
+dev,anxious,What if nobody comes to pick me up? I'm afraid.
+dev,anxious,I'm worried I left the gas on at home.
+dev,anxious,I feel restless and I can't sit still.
+test,anxious,I am frightened of the dark.
+test,anxious,I feel anxious about the doctor's appointment.
+test,anxious,I'm so worried about my son driving in the snow.
+test,anxious,Something is wrong. I feel uneasy and tense.
+test,anxious,I'm scared that I will fall again.
+test,anxious,I can't stop worrying about money.
+test,anxious,Please don't leave me. I'm afraid when I'm alone.
+test,anxious,I feel panicky when there are lots of people around.
+test,anxious,I am nervous that they will take me away.
+test,anxious,There is a strange man outside and I'm scared.
+test,anxious,I am stressed about the move to the new room.
+test,anxious,I keep checking the door is locked. I feel on edge.
+test,anxious,What if I forget to take my tablets? I'm terrified.
+test,anxious,I'm worried my husband hasn't come home yet.
+test,anxious,I feel shaky and frightened this evening.
+test,anxious,I'm afraid the doctor will give me bad news.
+dev,confused,Where am I? This isn't my house.
+dev,confused,Who are you? I don't know you.
+dev,confused,What day is it today? I've lost track.
+dev,confused,I can't find my room. Which way do I go?
+dev,confused,Why am I here? Nobody told me anything.
+dev,confused,I don't remember how I got here.
+dev,confused,Is it morning or evening? I'm all mixed up.
+dev,confused,When is my mother coming to pick me up?
+test,confused,I don't understand what is happening.
+test,confused,Where is my husband? Has he gone to work?
+test,confused,I'm muddled. I thought it was Sunday.
+test,confused,Who is that lady in the picture?
+test,confused,I can't remember if I've eaten today.
+test,confused,What year is it? I don't know any more.
+test,confused,I want to go home. Where is my home?
+test,confused,How did I get to this room?
+test,confused,I feel confused. Nothing makes sense today.
+test,confused,I forgot where I put my keys and I don't know what I was doing.
+test,confused,Is this the hospital? Why are all these people here?
+test,confused,I don't know where I am supposed to be.
+test,confused,I went to the kitchen and forgot why.
+test,confused,Who are these people? Are they my family?
+test,confused,What time is it? I thought it was breakfast.
+test,confused,I don't recognise this place at all.
+test2,happy,My grandson showed me pictures from his holiday and I was thrilled.
+test2,happy,Today was a great day. We had a picnic in the garden.
+test2,happy,I am delighted that my daughter is getting married.
+test2,happy,The choir came and sang Christmas carols. I loved every minute.
+test2,happy,My old neighbour sent me a card and it really cheered me up.
+test2,happy,I had my hair done and I feel wonderful.
+test2,happy,We danced to Elvis this afternoon. What fun!
+test2,happy,I'm excited because my family is taking me out for lunch tomorrow.
+test2,calm,I am resting quietly in my room after my walk.
+test2,calm,I'm alright. I had porridge for breakfast.
+test2,calm,It is a quiet morning and I am looking out of the window.
+test2,calm,I feel relaxed after my nap.
+test2,calm,I've been sitting in the lounge doing my crossword.
+test2,calm,All is well. The carer came at nine as usual.
+test2,calm,I'm comfortable and warm under my blanket.
+test2,calm,I am feeling content and peaceful tonight.
+test2,sad,I don't feel like doing anything today. I just feel sad.
+test2,sad,I miss the way things used to be.
+test2,sad,My best friend moved away and I feel very lonely.
+test2,sad,I was crying because I couldn't do the buttons on my cardigan.
+test2,sad,I feel like I'm losing myself bit by bit.
+test2,sad,It's my late husband's birthday today and I feel low.
+test2,sad,No one has time for me any more.
+test2,sad,I feel sorry for myself and I don't know why.
+test2,angry,I am angry because they changed my room without asking me.
+test2,angry,Stop treating me like an idiot!
+test2,angry,I'm annoyed that dinner was cold again.
+test2,angry,That man keeps coming into my room and I've had enough!
+test2,angry,Give me back my purse right now!
+test2,angry,I'm furious with the doctor for not listening.
+test2,angry,Why does everyone keep bossing me about? It makes me so mad.
+test2,angry,I don't want a bath and you can't make me!
+test2,anxious,I'm frightened there is someone in the house.
+test2,anxious,I'm nervous about meeting the new carer.
+test2,anxious,I can't stop worrying that I've lost my purse.
+test2,anxious,I feel scared when the lights go out.
+test2,anxious,I'm anxious because my daughter is late.
+test2,anxious,My chest feels tight and I'm worried.
+test2,anxious,I'm afraid I'll get lost if I go out.
+test2,anxious,I feel tense and jumpy today.
+test2,confused,Where are my children? They were here a minute ago.
+test2,confused,Is this my bedroom? It doesn't look right.
+test2,confused,I don't know what day it is.
+test2,confused,Who is this man? Is he my son?
+test2,confused,I'm lost. How do I get back to my room?
+test2,confused,Have I had my lunch yet? I can't remember.
+test2,confused,I am confused about where I am supposed to go.
+test2,confused,What is this place? Why am I here?

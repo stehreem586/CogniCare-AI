@@ -190,6 +190,24 @@ class _MoreAssessmentTab extends StatelessWidget {
           icon: Icons.history_rounded,
           onPressed: onReports,
         ),
+        const SizedBox(height: 14),
+        _MoreButton(
+          label: 'How am I feeling?',
+          icon: Icons.mood_rounded,
+          onPressed: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).pushNamed(AppRoutes.emotionCheckIn),
+        ),
+        const SizedBox(height: 14),
+        _MoreButton(
+          label: 'My mood history',
+          icon: Icons.insights_rounded,
+          onPressed: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).pushNamed(AppRoutes.emotionHistory),
+        ),
       ],
     ),
   );

@@ -1,0 +1,13 @@
+{
+  "dataset": "AutumnQiu/fer2013 test (n=1500)",
+  "model": "trpakov/vit-face-expression",
+  "fer2013_7class_accuracy": 0.726,
+  "app_states_single": {
+    "accuracy": 0.7273,
+    "macro_f1": 0.715
+  },
+  "app_states_with_mirror_tta": {
+    "accuracy": 0.7233,
+    "macro_f1": 0.7099
+  }
+}

@@ -388,6 +388,37 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () {
+                          Navigator.pushNamed(
+                            context,
+                            AppRoutes.emotionHistory,
+                            arguments: _patient,
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.insights_rounded,
+                          color: AppColors.primary,
+                        ),
+                        label: const Text(
+                          'Emotional State History',
+                          style: TextStyle(
+                            color: AppColors.titleNavy,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => CaregiverTherapyDashboardScreen(

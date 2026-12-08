@@ -1,0 +1,64 @@
+{
+  "benchmark": {
+    "test": {
+      "dataset": "CogniCare dementia-context benchmark (test split)",
+      "n_test": 96,
+      "dev_macro_f1_by_aux_weight": {
+        "0.0": 0.9159,
+        "0.2": 0.9161,
+        "0.35": 0.9161,
+        "0.5": 0.937,
+        "0.65": 0.9791
+      },
+      "chosen_aux_weight": 0.65,
+      "stages": {
+        "1. j-hartmann DistilRoBERTa only": {
+          "accuracy": 0.7396,
+          "macro_f1": 0.719
+        },
+        "2. GoEmotions RoBERTa only": {
+          "accuracy": 0.8542,
+          "macro_f1": 0.8527
+        },
+        "3. Ensemble (aux weight 0.65)": {
+          "accuracy": 0.8438,
+          "macro_f1": 0.8419
+        },
+        "4. Ensemble + dementia cues (final)": {
+          "accuracy": 0.9271,
+          "macro_f1": 0.927
+        }
+      }
+    },
+    "test2": {
+      "dataset": "CogniCare dementia-context benchmark (test2 split)",
+      "n_test": 48,
+      "dev_macro_f1_by_aux_weight": {
+        "0.0": 0.9159,
+        "0.2": 0.9161,
+        "0.35": 0.9161,
+        "0.5": 0.937,
+        "0.65": 0.9791
+      },
+      "chosen_aux_weight": 0.65,
+      "stages": {
+        "1. j-hartmann DistilRoBERTa only": {
+          "accuracy": 0.7708,
+          "macro_f1": 0.7322
+        },
+        "2. GoEmotions RoBERTa only": {
+          "accuracy": 0.8958,
+          "macro_f1": 0.894
+        },
+        "3. Ensemble (aux weight 0.65)": {
+          "accuracy": 0.8958,
+          "macro_f1": 0.894
+        },
+        "4. Ensemble + dementia cues (final)": {
+          "accuracy": 0.9792,
+          "macro_f1": 0.9791
+        }
+      }
+    }
+  }
+}

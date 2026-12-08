@@ -53,6 +53,23 @@ service cloud.firestore {
         // can read their story but cannot write, edit, or delete it.
         allow create, update, delete: if isAuthorizedCaregiverFor(userId);
       }
+
+      // Module 2: emotion check-in history. The patient and linked
+      // caregivers can read it; check-ins are recorded for the patient by
+      // the patient or a linked caregiver and are never edited afterwards.
+      match /emotionLogs/{logId} {
+        allow read: if mayViewPatientData(userId);
+        allow create: if (ownsPatientData(userId) || isAuthorizedCaregiverFor(userId))
+          && request.resource.data.patientId == userId
+          && request.resource.data.state in ['happy', 'calm', 'sad', 'angry', 'anxious', 'confused']
+          && request.resource.data.confidence is number
+          && request.resource.data.confidence >= 0
+          && request.resource.data.confidence <= 1
+          && request.resource.data.recordedBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if ownsPatientData(userId);
+      }
     }
 
     // This collection contains only the minimum information needed to start
