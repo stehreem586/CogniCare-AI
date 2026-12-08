@@ -48,4 +48,7 @@ class FirestoreConstants {
   static const String fieldIllustrationKey = 'illustrationKey';
   static const String fieldAudioDuration = 'audioDurationSeconds';
   static const String fieldAiSuggestions = 'aiSuggestions';
+
+  // Module 2 Emotion Detection & Mental State Analysis
+  static const String emotionLogsSubcollection = 'emotionLogs';
 }

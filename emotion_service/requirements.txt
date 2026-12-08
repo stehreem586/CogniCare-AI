@@ -1,0 +1,17 @@
+# CogniCare AI - Module 2 emotion service (Python 3.12+)
+# CPU-only PyTorch:  pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.4
+transformers>=4.46
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+numpy>=1.26
+scipy>=1.11
+pillow>=10.0
+opencv-python-headless>=4.9
+soundfile>=0.12
+# evaluation and tests only
+datasets>=2.20
+scikit-learn>=1.3
+httpx>=0.27
+pytest>=8.0

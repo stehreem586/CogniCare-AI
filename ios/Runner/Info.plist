@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>CogniCare uses the camera for mood check-ins. Photos are analysed and not saved.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CogniCare uses the microphone for voice mood check-ins. Recordings are analysed and not saved.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CogniCare lets you choose photos for your profile and memories.</string>
 </dict>
 </plist>

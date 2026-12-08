@@ -379,6 +379,18 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                         await _loadPatientData();
                       },
                     ),
+                    const SizedBox(height: 12),
+                    AppModuleTile(
+                      icon: Icons.insights_rounded,
+                      title: 'Emotional well-being',
+                      subtitle: 'Mood check-ins, trends and alerts',
+                      gradient: AppGradients.teal,
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        AppRoutes.emotionHistory,
+                        arguments: patient,
+                      ),
+                    ),
                   ],
                 ),
         ),
