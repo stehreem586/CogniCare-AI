@@ -2,3 +2,6 @@
 __pycache__/
 .pytest_cache/
 evaluation/results/*.npz
+models/*.part
+# Downloaded on first use (checksummed); see app/face_model.py
+models/enet_*.onnx

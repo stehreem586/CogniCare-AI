@@ -323,7 +323,7 @@ void main() {
       final result = await service.analyze(
         EmotionCheckInInput(
           text: 'I feel scared and worried',
-          imageBytes: Uint8List.fromList([1, 2, 3]),
+          faceFrames: [Uint8List.fromList([1, 2, 3])],
         ),
       );
       expect(result.source, AnalysisSource.onDevice);
@@ -340,7 +340,7 @@ void main() {
       );
       expect(
         () => service.analyze(
-          EmotionCheckInInput(imageBytes: Uint8List.fromList([1, 2, 3])),
+          EmotionCheckInInput(faceFrames: [Uint8List.fromList([1, 2, 3])]),
         ),
         throwsA(isA<EmotionAnalysisException>()),
       );

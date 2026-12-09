@@ -162,3 +162,78 @@ def test_voice_decodes_and_resamples():
     sf.write(buf, np.zeros(44100, dtype="float32"), 44100, format="WAV")
     audio, rate = voice_model.decode_audio(buf.getvalue())
     assert rate == 16000 and abs(len(audio) - 16000) <= 2
+
+
+# ---------------------------------------------------------------- live face
+
+def frame(quality=1.0, **kw):
+    return ModalityResult("face", True, dist(**kw), quality=quality, details={"notes": []})
+
+
+def test_combine_frames_ignores_frames_without_a_face():
+    out = face_model.combine_frames([frame(happy=9, calm=1), unavailable("face", "No face"), frame(happy=8, sad=2)])
+    assert out.available and out.state == "happy"
+    assert out.details["framesUsed"] == 2 and out.details["framesTotal"] == 3
+
+
+def test_combine_frames_trusts_clear_frames_more():
+    out = face_model.combine_frames([frame(quality=0.1, sad=9, calm=1), frame(quality=1.0, calm=8, sad=2)])
+    assert out.state == "calm"
+
+
+def test_combine_frames_all_missing_keeps_reason():
+    out = face_model.combine_frames([unavailable("face", "No face was found.")] * 3)
+    assert out.available is False and out.reason == "No face was found."
+
+
+def test_head_turn():
+    straight = face_model.Face(box=(0, 0, 100, 100), right_eye=(30, 40), left_eye=(70, 40), nose=(50, 60))
+    turned = face_model.Face(box=(0, 0, 100, 100), right_eye=(30, 40), left_eye=(70, 40), nose=(68, 60))
+    assert face_model.head_turn(straight) < 0.05
+    assert face_model.head_turn(turned) > 0.5
+
+
+def test_align_levels_the_eyes_and_crops_square():
+    rgb = np.zeros((200, 200, 3), dtype=np.uint8)
+    tilted = face_model.Face(box=(60, 60, 80, 80), right_eye=(80, 90), left_eye=(120, 110), nose=(100, 110))
+    crops = face_model.align_and_crop(rgb, tilted, [0.0, 0.18])
+    assert crops[0.0].shape[0] == crops[0.0].shape[1] == 80
+    assert crops[0.18].shape[0] > 80
+
+
+def test_ensemble_setting_is_validated(monkeypatch):
+    object.__setattr__(main.settings, "face_ensemble", "nope:1")
+    try:
+        with pytest.raises(ValueError):
+            face_model.ensemble()
+    finally:
+        object.__setattr__(main.settings, "face_ensemble", "hse-b0-mtl:1")
+
+
+def test_live_frame_endpoint(client):
+    body = client.post("/analyze/face/live", files={"image": ("f.jpg", b"jpg", "image/jpeg")}).json()
+    assert body["face"]["available"] is True and body["face"]["state"] == "anxious"
+
+
+def test_multimodal_combines_several_frames(client, monkeypatch):
+    seen = []
+
+    def fake(b):
+        seen.append(b)
+        return frame(happy=9, calm=1)
+
+    monkeypatch.setattr(face_model, "analyze_face", fake)
+    files = [("image", (f"f{i}.jpg", bytes([i + 1]) * 10, "image/jpeg")) for i in range(4)]
+    body = client.post("/analyze/multimodal", files=files).json()
+    assert len(seen) == 4
+    assert body["modalities"]["face"]["details"]["framesUsed"] == 4
+    assert body["result"]["state"] == "happy"
+
+
+def test_face_without_a_face_is_rejected():
+    buf = io.BytesIO()
+    from PIL import Image
+
+    Image.fromarray(np.full((240, 320, 3), 128, dtype=np.uint8)).save(buf, format="JPEG")
+    out = face_model.analyze_face(buf.getvalue())
+    assert out.available is False and "No face" in out.reason

@@ -9,6 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY models ./models
 ENV PRELOAD_MODELS=1 PORT=8000
 # Download the models at build time so the first request is fast.
 RUN python -c "from app import text_model, face_model, voice_model; text_model.load(); face_model.load(); voice_model.load()"

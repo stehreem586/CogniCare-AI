@@ -2,11 +2,12 @@
 
 **Emotion Detection and Mental State Analysis System** (FYP proposal §7.2).
 A Python FastAPI service that runs the AI models; the Flutter app sends it
-text, a selfie and/or a short voice note and stores the result in Firestore.
+text, live front-camera frames and/or a short voice note and stores the
+result in Firestore.
 
 | Feature | How it is done |
 |---|---|
-| **FE-1** Facial emotion + NLP text sentiment | Face: OpenCV face detection → crop → grayscale → ViT FER model (`trpakov/vit-face-expression`) with mirror test-time augmentation. Text: ensemble of `j-hartmann/emotion-english-distilroberta-base` and `SamLowe/roberta-base-go_emotions` + dementia cue detector |
+| **FE-1** Facial emotion + NLP text sentiment | Face (**live camera**): frames streamed ~3/s → YuNet CNN face detection → eye alignment → head-turn and quality checks → HSEmotion EfficientNet-B0 (AffectNet) → time smoothing; the check-in combines the best 6 frames. Text: ensemble of `j-hartmann/emotion-english-distilroberta-base` and `SamLowe/roberta-base-go_emotions` + dementia cue detector |
 | **FE-2** Speech tone | HuBERT-large as a frozen encoder + a classifier trained on RAVDESS (`models/voice_head.joblib`, 78.4% on unseen speakers); Whisper (`openai/whisper-base.en`) transcribes the words, which go to the text model |
 | **FE-3** Classify states | Six states: **happy, calm, sad, angry, anxious, confused** (`app/labels.py`) |
 | **FE-4** Multimodal fusion | Late fusion weighted by model reliability × input quality × confidence, per-state coverage masks (`app/fusion.py`) |
@@ -21,10 +22,12 @@ text, a selfie and/or a short voice note and stores the result in Firestore.
    *"What day is it?"* are disorientation, which general models miss. Calm,
    low-energy wording (*"peaceful"*, *"settled"*, *"resting"*) is separated
    from excited happiness.
-3. **The face is found first.** A photo with no face is rejected instead of
-   guessed; dark, blurry or tiny faces get less weight. Photos are converted
-   to grayscale like the FER2013 training data, and the mirrored image is
-   averaged in.
+3. **Live camera, many frames.** The face is read continuously and the best
+   frames of the last seconds are combined, so one blink or blurred frame
+   cannot decide. The model was chosen on real-world photos (RAF-DB): 75.5%
+   vs 63.3% for the previous model. Faces are found with a CNN detector,
+   levelled by the eyes, and frames with no face are rejected instead of
+   guessed; dark, blurry, small or turned faces get less weight.
 4. **Voice is normalised.** Loudness normalisation (a quiet voice is not
    "sad"), silence trimming and 8-second windows; the spoken words are also
    analysed as text.
@@ -38,7 +41,8 @@ numbers. Re-run any time:
 
 ```
 python -m evaluation.evaluate_text --dair 2000
-python -m evaluation.evaluate_face --limit 1500
+python -m evaluation.benchmark_face_models --per-dataset 1200
+python -m evaluation.evaluate_face --limit 600
 python -m evaluation.train_voice      # trains + evaluates the voice classifier
 ```
 
@@ -75,8 +79,9 @@ service.
 | GET | `/health` | – |
 | POST | `/analyze/text` | JSON `{"text": "..."}` |
 | POST | `/analyze/face` | multipart `image` |
+| POST | `/analyze/face/live` | multipart `image` (one camera frame; compact, fast answer with the face box) |
 | POST | `/analyze/voice` | multipart `audio` (WAV/FLAC/OGG; the app sends 16 kHz mono WAV) |
-| POST | `/analyze/multimodal` | multipart, any of `text`, `image`, `audio` |
+| POST | `/analyze/multimodal` | multipart, any of `text`, `image` (repeatable: several camera frames), `audio` |
 
 Every response has `result` (fused state, confidence, agreement,
 distribution, weights), `modalities` (each modality's own result or the
@@ -91,9 +96,11 @@ reason it could not be used) and `transcript`.
 | `ENABLE_ASR` | `1` | Transcribe voice notes |
 | `TEXT_AUX_WEIGHT` | `0.65` | Weight of the GoEmotions model in the text ensemble |
 | `WEIGHT_TEXT` / `WEIGHT_FACE` / `WEIGHT_VOICE` | `1.0` / `0.85` / `0.6` | Fusion priors |
+| `FACE_ENSEMBLE` | `hse-b0-mtl:1` | Face model(s) and weights, see `app/face_model.py` |
+| `MAX_FACE_FRAMES` | `8` | Most camera frames used per check-in |
 | `MAX_UPLOAD_MB` | `8` | Upload limit |
 | `CORS_ORIGINS` | `*` | Allowed origins for the web build |
-| `TEXT_MODEL`, `TEXT_AUX_MODEL`, `FACE_MODEL`, `VOICE_MODEL`, `ASR_MODEL` | see `app/config.py` | Swap models |
+| `TEXT_MODEL`, `TEXT_AUX_MODEL`, `VOICE_MODEL`, `ASR_MODEL` | see `app/config.py` | Swap models |
 
 ## Deploy (Google Cloud Run)
 
@@ -106,7 +113,7 @@ Use the HTTPS URL it prints as `EMOTION_API_URL`.
 
 ## Privacy
 
-Photos and recordings are analysed in memory and never stored, on the
+Camera frames and recordings are analysed in memory and never stored, on the
 server or in Firestore. Only the result (state, confidence, per-modality
 scores, the typed text excerpt and the transcript) is saved to the patient's
 history, which only the patient and linked caregivers can read

@@ -51,11 +51,32 @@ class EmotionApiClient {
     }
   }
 
-  /// FE-4: send any combination of text, a face photo and a voice note.
+  /// One live camera frame (JPEG). Fast; used for the on-screen reading.
+  Future<LiveFaceReading> analyzeFaceFrame(Uint8List jpeg) async {
+    final request = http.MultipartRequest('POST', _uri('/analyze/face/live'))
+      ..headers.addAll(_headers)
+      ..files.add(
+        http.MultipartFile.fromBytes('image', jpeg, filename: 'frame.jpg'),
+      );
+    final body = await _send(request, timeout: liveTimeout);
+    final face = body['face'];
+    if (face is! Map) {
+      throw const EmotionServiceException(
+        'Unexpected response from the emotion service.',
+      );
+    }
+    return LiveFaceReading.fromApi(face);
+  }
+
+  static const Duration liveTimeout = Duration(seconds: 12);
+
+  /// FE-4: send any combination of text, face frames and a voice note.
+  ///
+  /// [images] may hold several frames from the live camera; the service
+  /// analyses each and combines them into one face result.
   Future<EmotionAnalysisResult> analyzeMultimodal({
     String? text,
-    Uint8List? imageBytes,
-    String imageName = 'face.jpg',
+    List<Uint8List> images = const [],
     Uint8List? audioBytes,
     String audioName = 'voice.wav',
   }) async {
@@ -65,9 +86,10 @@ class EmotionApiClient {
     if (trimmed != null && trimmed.isNotEmpty) {
       request.fields['text'] = trimmed;
     }
-    if (imageBytes != null && imageBytes.isNotEmpty) {
+    for (var i = 0; i < images.length; i++) {
+      if (images[i].isEmpty) continue;
       request.files.add(
-        http.MultipartFile.fromBytes('image', imageBytes, filename: imageName),
+        http.MultipartFile.fromBytes('image', images[i], filename: 'face_$i.jpg'),
       );
     }
     if (audioBytes != null && audioBytes.isNotEmpty) {
@@ -76,8 +98,15 @@ class EmotionApiClient {
       );
     }
 
+    return EmotionAnalysisResult.fromApi(await _send(request, timeout: timeout));
+  }
+
+  Future<Map<String, dynamic>> _send(
+    http.MultipartRequest request, {
+    required Duration timeout,
+  }) async {
     final streamed = await _client.send(request).timeout(timeout);
-    final response = await http.Response.fromStream(streamed);
+    final response = await http.Response.fromStream(streamed).timeout(timeout);
     if (response.statusCode != 200) {
       String detail = 'Emotion service error (${response.statusCode}).';
       try {
@@ -92,7 +121,7 @@ class EmotionApiClient {
     if (body is! Map<String, dynamic>) {
       throw const EmotionServiceException('Unexpected response from the emotion service.');
     }
-    return EmotionAnalysisResult.fromApi(body);
+    return body;
   }
 
   void close() => _client.close();

@@ -9,16 +9,20 @@ import '../../data/models/emotion_models.dart';
 import '../../data/repositories/emotion_repository.dart';
 import '../../services/emotion_analysis_service.dart';
 import '../../services/emotion_trend_service.dart';
+import '../../services/live_face_controller.dart';
 import '../../services/voice_recorder.dart';
 import '../widgets/emotion_widgets.dart';
+import '../widgets/live_face_camera.dart';
 import 'emotion_history_screen.dart';
 
 /// Module 2: a mood check-in for the patient.
 ///
-/// The patient may write, take a selfie and/or record a short voice note;
-/// any one is enough. The inputs are analysed and fused (FE-1..FE-4), a
-/// supportive message is shown, and the result is saved to the emotion
-/// history (FE-5). Photos and recordings are never stored.
+/// The patient may write, look at the live camera and/or record a short
+/// voice note; any one is enough. The live camera reads the facial
+/// expression continuously and the best frames of the last few seconds are
+/// combined. The inputs are analysed and fused (FE-1..FE-4), a supportive
+/// message is shown, and the result is saved to the emotion history (FE-5).
+/// Camera frames and recordings are never stored.
 class EmotionCheckInScreen extends StatefulWidget {
   const EmotionCheckInScreen({
     super.key,
@@ -28,6 +32,8 @@ class EmotionCheckInScreen extends StatefulWidget {
     this.repository,
     this.recorderFactory,
     this.imagePicker,
+    this.liveFaceController,
+    this.useLiveCamera,
   });
 
   final String patientId;
@@ -36,6 +42,11 @@ class EmotionCheckInScreen extends StatefulWidget {
   final EmotionRepository? repository;
   final VoiceRecorder Function()? recorderFactory;
   final ImagePicker? imagePicker;
+  final LiveFaceController? liveFaceController;
+
+  /// Overrides the platform check (tests). Null = live camera on Android,
+  /// iOS and web; a photo elsewhere.
+  final bool? useLiveCamera;
 
   @override
   State<EmotionCheckInScreen> createState() => _EmotionCheckInScreenState();
@@ -52,10 +63,16 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   late final EmotionRepository _repository =
       widget.repository ?? FirestoreEmotionRepository();
   late final ImagePicker _picker = widget.imagePicker ?? ImagePicker();
+  late final LiveFaceController _live =
+      widget.liveFaceController ?? LiveFaceController();
+  late final bool _liveCamera = widget.useLiveCamera ?? liveCameraSupported;
   VoiceRecorder? _recorder;
 
-  Uint8List? _imageBytes;
-  String _imageName = 'face.jpg';
+  /// Live camera open.
+  bool _cameraOn = false;
+
+  /// A photo, on devices without a live camera.
+  Uint8List? _photoBytes;
   Uint8List? _audioBytes;
   bool _recording = false;
   int _recordSeconds = 0;
@@ -67,17 +84,39 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   _SaveState _saveState = _SaveState.idle;
 
   @override
+  void initState() {
+    super.initState();
+    _live.addListener(_onLive);
+  }
+
+  @override
   void dispose() {
     _recordTimer?.cancel();
     _textController.dispose();
     _recorder?.dispose();
+    _live.removeListener(_onLive);
+    if (widget.liveFaceController == null) _live.dispose();
     super.dispose();
   }
 
+  void _onLive() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _hasFace => _photoBytes != null || _live.goodFrames > 0;
+
   bool get _hasInput =>
-      _textController.text.trim().isNotEmpty ||
-      _imageBytes != null ||
-      _audioBytes != null;
+      _textController.text.trim().isNotEmpty || _hasFace || _audioBytes != null;
+
+  void _startCamera() {
+    _live.reset();
+    setState(() {
+      _cameraOn = true;
+      _error = null;
+    });
+  }
+
+  void _stopCamera() => setState(() => _cameraOn = false);
 
   Future<void> _takePhoto() async {
     final useCamera =
@@ -95,8 +134,7 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       setState(() {
-        _imageBytes = bytes;
-        _imageName = file.name.isEmpty ? 'face.jpg' : file.name;
+        _photoBytes = bytes;
         _error = null;
       });
     } catch (_) {
@@ -162,13 +200,17 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
     if (!mounted) return;
     if (!_hasInput) {
       setState(
-        () => _error =
-            'Please write a few words, take a photo or record your voice.',
+        () => _error = _cameraOn
+            ? 'Please look at the camera for a few seconds, so I can see your face.'
+            : 'Please write a few words, show your face to the camera or record your voice.',
       );
       return;
     }
     FocusScope.of(context).unfocus();
+    // The best frames of the last few seconds; the camera can close now.
+    final frames = _photoBytes != null ? [_photoBytes!] : _live.bestFrames();
     setState(() {
+      _cameraOn = false;
       _analyzing = true;
       _error = null;
     });
@@ -177,8 +219,7 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
       final result = await _service.analyze(
         EmotionCheckInInput(
           text: text,
-          imageBytes: _imageBytes,
-          imageName: _imageName,
+          faceFrames: frames,
           audioBytes: _audioBytes,
         ),
       );
@@ -220,9 +261,11 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   }
 
   void _reset() {
+    _live.reset();
     setState(() {
+      _cameraOn = false;
       _textController.clear();
-      _imageBytes = null;
+      _photoBytes = null;
       _audioBytes = null;
       _result = null;
       _error = null;
@@ -293,47 +336,11 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
       EmotionSectionCard(
         icon: Icons.face_retouching_natural_rounded,
         title: 'Show your face',
-        subtitle: 'Face the camera in good light',
+        subtitle: _liveCamera
+            ? 'Look at the camera. I read your expression as you look.'
+            : 'Face the camera in good light',
         accent: AppColors.brandTeal,
-        child: _imageBytes == null
-            ? _bigButton(
-                key: const ValueKey('emotion-photo-button'),
-                icon: Icons.photo_camera_rounded,
-                label: 'Take a photo',
-                onPressed: _takePhoto,
-                color: AppColors.brandTeal,
-              )
-            : Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.memory(
-                      _imageBytes!,
-                      width: 96,
-                      height: 96,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _takePhoto,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Take again'),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => setState(() => _imageBytes = null),
-                          icon: const Icon(Icons.close_rounded),
-                          label: const Text('Remove photo'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+        child: _liveCamera ? _buildLiveFace() : _buildPhoto(),
       ),
       const SizedBox(height: 14),
       EmotionSectionCard(
@@ -419,12 +426,113 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
       ),
       const SizedBox(height: 12),
       const Text(
-        'Photos and voice notes are only used for this check-in and are not saved.',
+        'Camera pictures and voice notes are only used for this check-in and are not saved.',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 13, color: AppColors.textMuted),
       ),
     ],
   );
+
+  Widget _buildLiveFace() {
+    if (_cameraOn) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LiveFaceCamera(controller: _live),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('emotion-camera-stop'),
+            onPressed: _stopCamera,
+            icon: const Icon(Icons.videocam_off_rounded),
+            label: const Text('Close camera'),
+          ),
+        ],
+      );
+    }
+    final state = _live.state;
+    if (_live.goodFrames > 0 && state != null) {
+      return Row(
+        children: [
+          EmotionBadge(state: state, size: 64),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Face read: ${state.label}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _startCamera,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Look again'),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    _live.reset();
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('Do not use my face'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return _bigButton(
+      key: const ValueKey('emotion-camera-button'),
+      icon: Icons.videocam_rounded,
+      label: 'Open the camera',
+      onPressed: _startCamera,
+      color: AppColors.brandTeal,
+    );
+  }
+
+  Widget _buildPhoto() => _photoBytes == null
+      ? _bigButton(
+          key: const ValueKey('emotion-photo-button'),
+          icon: Icons.photo_camera_rounded,
+          label: 'Choose a photo',
+          onPressed: _takePhoto,
+          color: AppColors.brandTeal,
+        )
+      : Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.memory(
+                _photoBytes!,
+                width: 96,
+                height: 96,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _takePhoto,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Choose again'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _photoBytes = null),
+                    icon: const Icon(Icons.close_rounded),
+                    label: const Text('Remove photo'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
 
   Widget _bigButton({
     required Key key,

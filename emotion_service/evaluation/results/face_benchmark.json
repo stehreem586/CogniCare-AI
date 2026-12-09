@@ -1,0 +1,254 @@
+{
+  "models": [
+    "vit-fer2013",
+    "vit-fer-affectnet",
+    "vit-dima806",
+    "hse-b0-afew",
+    "hse-b2",
+    "hse-b0-mtl"
+  ],
+  "datasets": {
+    "rafdb": {
+      "n": 1200,
+      "dev": {
+        "vit-fer2013": {
+          "acc7": 0.6217,
+          "f1_7": 0.473,
+          "acc_states": 0.64,
+          "f1_states": 0.5313
+        },
+        "vit-fer-affectnet": {
+          "acc7": 0.6617,
+          "f1_7": 0.5499,
+          "acc_states": 0.67,
+          "f1_states": 0.5625
+        },
+        "vit-dima806": {
+          "acc7": 0.5667,
+          "f1_7": 0.4167,
+          "acc_states": 0.565,
+          "f1_states": 0.4498
+        },
+        "hse-b0-afew": {
+          "acc7": 0.6933,
+          "f1_7": 0.5622,
+          "acc_states": 0.7117,
+          "f1_states": 0.5711
+        },
+        "hse-b2": {
+          "acc7": 0.385,
+          "f1_7": 0.4447,
+          "acc_states": 0.6217,
+          "f1_states": 0.517
+        },
+        "hse-b0-mtl": {
+          "acc7": 0.7183,
+          "f1_7": 0.6008,
+          "acc_states": 0.7283,
+          "f1_states": 0.6074
+        },
+        "DEV_BEST_ENSEMBLE": {
+          "acc7": 0.7583,
+          "f1_7": 0.6437,
+          "acc_states": 0.7517,
+          "f1_states": 0.6202
+        },
+        "DEPLOYED": {
+          "acc7": 0.7183,
+          "f1_7": 0.6008,
+          "acc_states": 0.7283,
+          "f1_states": 0.6074
+        }
+      },
+      "test": {
+        "vit-fer2013": {
+          "acc7": 0.6317,
+          "f1_7": 0.4808,
+          "acc_states": 0.6333,
+          "f1_states": 0.5325
+        },
+        "vit-fer-affectnet": {
+          "acc7": 0.6733,
+          "f1_7": 0.5697,
+          "acc_states": 0.6733,
+          "f1_states": 0.5848
+        },
+        "vit-dima806": {
+          "acc7": 0.5783,
+          "f1_7": 0.4203,
+          "acc_states": 0.58,
+          "f1_states": 0.4661
+        },
+        "hse-b0-afew": {
+          "acc7": 0.7017,
+          "f1_7": 0.5702,
+          "acc_states": 0.6967,
+          "f1_states": 0.5755
+        },
+        "hse-b2": {
+          "acc7": 0.4233,
+          "f1_7": 0.4902,
+          "acc_states": 0.635,
+          "f1_states": 0.5284
+        },
+        "hse-b0-mtl": {
+          "acc7": 0.745,
+          "f1_7": 0.6127,
+          "acc_states": 0.755,
+          "f1_states": 0.6506
+        },
+        "DEV_BEST_ENSEMBLE": {
+          "acc7": 0.7533,
+          "f1_7": 0.6215,
+          "acc_states": 0.7417,
+          "f1_states": 0.611
+        },
+        "DEPLOYED": {
+          "acc7": 0.745,
+          "f1_7": 0.6127,
+          "acc_states": 0.755,
+          "f1_states": 0.6506
+        }
+      },
+      "all": {
+        "DEV_BEST_ENSEMBLE": {
+          "acc7": 0.7558,
+          "f1_7": 0.6341,
+          "acc_states": 0.7467,
+          "f1_states": 0.6148
+        },
+        "DEPLOYED": {
+          "acc7": 0.7317,
+          "f1_7": 0.6089,
+          "acc_states": 0.7417,
+          "f1_states": 0.6299
+        }
+      }
+    },
+    "fer2013": {
+      "n": 1200,
+      "dev": {
+        "vit-fer2013": {
+          "acc7": 0.7167,
+          "f1_7": 0.7085,
+          "acc_states": 0.7217,
+          "f1_states": 0.7163
+        },
+        "vit-fer-affectnet": {
+          "acc7": 0.9,
+          "f1_7": 0.8882,
+          "acc_states": 0.9017,
+          "f1_states": 0.8992
+        },
+        "vit-dima806": {
+          "acc7": 0.8483,
+          "f1_7": 0.8596,
+          "acc_states": 0.8483,
+          "f1_states": 0.8469
+        },
+        "hse-b0-afew": {
+          "acc7": 0.5367,
+          "f1_7": 0.4989,
+          "acc_states": 0.5317,
+          "f1_states": 0.5027
+        },
+        "hse-b2": {
+          "acc7": 0.3717,
+          "f1_7": 0.3916,
+          "acc_states": 0.5017,
+          "f1_states": 0.4754
+        },
+        "hse-b0-mtl": {
+          "acc7": 0.5583,
+          "f1_7": 0.521,
+          "acc_states": 0.5517,
+          "f1_states": 0.5159
+        },
+        "DEV_BEST_ENSEMBLE": {
+          "acc7": 0.7967,
+          "f1_7": 0.7696,
+          "acc_states": 0.7667,
+          "f1_states": 0.7389
+        },
+        "DEPLOYED": {
+          "acc7": 0.5583,
+          "f1_7": 0.521,
+          "acc_states": 0.5517,
+          "f1_states": 0.5159
+        }
+      },
+      "test": {
+        "vit-fer2013": {
+          "acc7": 0.7233,
+          "f1_7": 0.7141,
+          "acc_states": 0.7183,
+          "f1_states": 0.695
+        },
+        "vit-fer-affectnet": {
+          "acc7": 0.9083,
+          "f1_7": 0.9065,
+          "acc_states": 0.9017,
+          "f1_states": 0.8895
+        },
+        "vit-dima806": {
+          "acc7": 0.8883,
+          "f1_7": 0.8904,
+          "acc_states": 0.8867,
+          "f1_states": 0.8778
+        },
+        "hse-b0-afew": {
+          "acc7": 0.585,
+          "f1_7": 0.5188,
+          "acc_states": 0.59,
+          "f1_states": 0.5166
+        },
+        "hse-b2": {
+          "acc7": 0.3517,
+          "f1_7": 0.3724,
+          "acc_states": 0.54,
+          "f1_states": 0.4761
+        },
+        "hse-b0-mtl": {
+          "acc7": 0.5717,
+          "f1_7": 0.5093,
+          "acc_states": 0.5867,
+          "f1_states": 0.5264
+        },
+        "DEV_BEST_ENSEMBLE": {
+          "acc7": 0.8,
+          "f1_7": 0.759,
+          "acc_states": 0.77,
+          "f1_states": 0.7075
+        },
+        "DEPLOYED": {
+          "acc7": 0.5717,
+          "f1_7": 0.5093,
+          "acc_states": 0.5867,
+          "f1_states": 0.5264
+        }
+      },
+      "all": {
+        "DEV_BEST_ENSEMBLE": {
+          "acc7": 0.7983,
+          "f1_7": 0.7647,
+          "acc_states": 0.7683,
+          "f1_states": 0.725
+        },
+        "DEPLOYED": {
+          "acc7": 0.565,
+          "f1_7": 0.5162,
+          "acc_states": 0.5692,
+          "f1_states": 0.5216
+        }
+      }
+    }
+  },
+  "dev_best_ensemble": {
+    "vit-fer-affectnet": 1.0,
+    "hse-b0-afew": 1.0,
+    "hse-b0-mtl": 0.75
+  },
+  "deployed": {
+    "hse-b0-mtl": 1.0
+  }
+}

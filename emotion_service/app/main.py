@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -74,7 +74,7 @@ def health():
         "loaded": sorted(_loaded),
         "models": {
             "text": [settings.text_model, settings.text_aux_model],
-            "face": settings.face_model,
+            "face": face_model.ensemble(),
             "voice": settings.voice_model,
             "asr": settings.asr_model if settings.enable_asr else None,
         },
@@ -113,6 +113,25 @@ async def analyze_face(image: UploadFile = File(...)):
     return _response(fuse([result]), [result], started)
 
 
+@app.post("/analyze/face/live", dependencies=[Depends(require_key)])
+async def analyze_face_live(image: UploadFile = File(...)):
+    """One live camera frame: a fast, compact answer for the camera preview.
+
+    The app calls this a few times a second while the camera is open, shows
+    the (smoothed) expression on screen, and keeps the best frames for the
+    check-in itself (/analyze/multimodal with several `image` parts).
+    """
+    started = time.perf_counter()
+    data = await _read_upload(image)
+    result = await run_in_threadpool(face_model.analyze_face, data)
+    _mark("face")
+    return {
+        "modelVersion": MODEL_VERSION,
+        "face": result.to_json(),
+        "latencyMs": int((time.perf_counter() - started) * 1000),
+    }
+
+
 @app.post("/analyze/voice", dependencies=[Depends(require_key)])
 async def analyze_voice(audio: UploadFile = File(...)):
     started = time.perf_counter()
@@ -128,12 +147,16 @@ async def analyze_voice(audio: UploadFile = File(...)):
 @app.post("/analyze/multimodal", dependencies=[Depends(require_key)])
 async def analyze_multimodal(
     text: Optional[str] = Form(default=None, max_length=5000),
-    image: Optional[UploadFile] = File(default=None),
+    image: Optional[List[UploadFile]] = File(default=None),
     audio: Optional[UploadFile] = File(default=None),
 ):
-    """FE-4: analyse any combination of text, a face photo and a voice note."""
+    """FE-4: analyse any combination of text, face and a voice note.
+
+    `image` may be repeated: the live camera sends its best frames of the
+    last few seconds, which are analysed and combined into one face result.
+    """
     started = time.perf_counter()
-    image_bytes = await _read_upload(image)
+    frames = [b for b in [await _read_upload(u) for u in (image or [])] if b]
     audio_bytes = await _read_upload(audio)
 
     modalities: list[ModalityResult] = []
@@ -142,8 +165,8 @@ async def analyze_multimodal(
         tone, transcript = await run_in_threadpool(voice_model.analyze_voice, audio_bytes)
         modalities.append(tone)
         _mark("voice")
-    if image_bytes:
-        modalities.append(await run_in_threadpool(face_model.analyze_face, image_bytes))
+    if frames:
+        modalities.append(await run_in_threadpool(face_model.analyze_frames, frames))
         _mark("face")
 
     # Spoken words join the typed words in the text modality, so the language

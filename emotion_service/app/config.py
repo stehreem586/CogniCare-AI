@@ -23,8 +23,14 @@ class Settings:
     # Chosen on the dev split of evaluation/data/dementia_text_benchmark.csv.
     text_aux_weight: float = float(os.getenv("TEXT_AUX_WEIGHT", "0.65"))
 
-    # Face (FE-1). ViT fine-tuned on FER2013 (7 classes).
-    face_model: str = os.getenv("FACE_MODEL", "trpakov/vit-face-expression")
+    # Face (FE-1). Expression model(s), "name:weight,..." with names from
+    # face_model.CANDIDATES. HSEmotion EfficientNet-B0 (AffectNet) was the
+    # most accurate single model on real-world faces (RAF-DB) and is ~7x
+    # faster than the ViTs, which matters for the live camera; adding models
+    # gave no reliable gain (evaluation/README.md).
+    face_ensemble: str = os.getenv("FACE_ENSEMBLE", "hse-b0-mtl:1")
+    # Live check-ins send a burst of camera frames; at most this many are used.
+    max_face_frames: int = int(os.getenv("MAX_FACE_FRAMES", "8"))
 
     # Voice (FE-2). HuBERT-large is the frozen encoder for tone (a classifier
     # trained on top lives in models/voice_head.joblib); Whisper transcribes

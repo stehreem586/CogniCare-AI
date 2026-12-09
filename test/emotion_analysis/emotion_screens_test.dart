@@ -97,7 +97,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emotion-analyze-button')));
     await tester.pump();
     expect(
-      find.text('Please write a few words, take a photo or record your voice.'),
+      find.text('Please write a few words, show your face to the camera or record your voice.'),
       findsOneWidget,
     );
   });

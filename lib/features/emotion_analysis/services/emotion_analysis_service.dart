@@ -9,20 +9,20 @@ import 'text_emotion_analyzer.dart';
 class EmotionCheckInInput {
   const EmotionCheckInInput({
     this.text,
-    this.imageBytes,
-    this.imageName = 'face.jpg',
+    this.faceFrames = const [],
     this.audioBytes,
     this.audioName = 'voice.wav',
   });
 
   final String? text;
-  final Uint8List? imageBytes;
-  final String imageName;
+  /// Camera frames of the face (the best frames from the live camera, or a
+  /// single photo on devices without a live camera).
+  final List<Uint8List> faceFrames;
   final Uint8List? audioBytes;
   final String audioName;
 
   bool get hasText => (text?.trim().isNotEmpty ?? false);
-  bool get hasImage => imageBytes != null && imageBytes!.isNotEmpty;
+  bool get hasImage => faceFrames.any((f) => f.isNotEmpty);
   bool get hasAudio => audioBytes != null && audioBytes!.isNotEmpty;
   bool get isEmpty => !hasText && !hasImage && !hasAudio;
 }
@@ -49,14 +49,13 @@ class EmotionAnalysisService {
   Future<EmotionAnalysisResult> analyze(EmotionCheckInInput input) async {
     if (input.isEmpty) {
       throw const EmotionAnalysisException(
-        'Please write a few words, take a photo or record your voice.',
+        'Please write a few words, show your face to the camera or record your voice.',
       );
     }
     try {
       return await _api.analyzeMultimodal(
         text: input.text,
-        imageBytes: input.hasImage ? input.imageBytes : null,
-        imageName: input.imageName,
+        images: input.faceFrames,
         audioBytes: input.hasAudio ? input.audioBytes : null,
         audioName: input.audioName,
       );

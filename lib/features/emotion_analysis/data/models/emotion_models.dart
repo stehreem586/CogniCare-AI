@@ -193,6 +193,56 @@ class ModalityEmotion {
       );
 }
 
+/// The service's reading of one live camera frame.
+class LiveFaceReading {
+  const LiveFaceReading({
+    required this.faceFound,
+    this.distribution = const {},
+    this.quality = 0,
+    this.faceBox,
+    this.reason,
+    this.notes = const [],
+    this.rotation = 0,
+  });
+
+  final bool faceFound;
+  final EmotionDistribution distribution;
+
+  /// 0..1 - lighting, sharpness, face size and how straight the head is.
+  final double quality;
+
+  /// Face position as fractions (0..1) of the frame that was sent.
+  final Rect? faceBox;
+  final String? reason;
+  final List<String> notes;
+
+  /// Degrees (counter-clockwise) the service had to turn the frame to find
+  /// the face; 0 when the frame was already upright.
+  final int rotation;
+
+  factory LiveFaceReading.fromApi(Map json) {
+    final found = json['available'] == true;
+    final details = json['details'] is Map ? json['details'] as Map : const {};
+    Rect? box;
+    final raw = details['faceBox'];
+    if (raw is List && raw.length == 4 && raw.every((v) => v is num)) {
+      final v = raw.cast<num>().map((e) => e.toDouble()).toList();
+      box = Rect.fromLTWH(v[0], v[1], v[2], v[3]);
+    }
+    return LiveFaceReading(
+      faceFound: found,
+      distribution: found ? _parseDistribution(json['distribution']) : const {},
+      quality: (json['quality'] as num?)?.toDouble() ?? 0,
+      faceBox: box,
+      reason: json['reason']?.toString(),
+      notes: details['notes'] is List
+          ? (details['notes'] as List).map((e) => e.toString()).toList()
+          : const [],
+      rotation: (details['rotation'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// The fused (FE-4) outcome of one check-in.
 class EmotionAnalysisResult {
   const EmotionAnalysisResult({

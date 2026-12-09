@@ -1,13 +1,10 @@
 {
-  "dataset": "AutumnQiu/fer2013 test (n=1500)",
-  "model": "trpakov/vit-face-expression",
-  "fer2013_7class_accuracy": 0.726,
-  "app_states_single": {
-    "accuracy": 0.7273,
-    "macro_f1": 0.715
+  "dataset": "RAF-DB test half, placed in synthetic tilted camera frames (n=600)",
+  "ensemble": {
+    "hse-b0-mtl": 1.0
   },
-  "app_states_with_mirror_tta": {
-    "accuracy": 0.7233,
-    "macro_f1": 0.7099
-  }
+  "face_found_rate": 0.9817,
+  "pipeline_accuracy": 0.7317,
+  "pipeline_macro_f1": 0.6337,
+  "direct_crop_accuracy": 0.755
 }

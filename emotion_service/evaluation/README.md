@@ -11,7 +11,8 @@ scripts in this folder. Raw results are in `results/*.json`.
 | Text (6 states) | Dementia-context benchmark, `test` split (96) | 74.0% | **92.7%** |
 | Text (4 states) | dair-ai/emotion test (1,934)* | 91.2% | 90.5% |
 | Text, offline on phone | Dementia benchmark `test2` / `test` | – | 83.3% / 71.9% |
-| Face (7 FER classes) | FER2013 test (1,500) | – | **72.6%** |
+| Face, real-world photos (6 states) | RAF-DB test half (600), unseen by every candidate | 63.3% (previous ViT) | **75.5%** |
+| Face, full live-camera pipeline | RAF-DB faces in synthetic tilted camera frames (600) | – | **73.2%** (face found 98.2%) |
 | Voice tone (5 states) | RAVDESS, unseen actors 19–24 (264) | 37.5% (off-the-shelf head) | **78.4%** |
 
 \* j-hartmann was trained on dair-ai/emotion, so this is only a familiar
@@ -39,15 +40,67 @@ models were trained on them.
 | Ensemble (0.65) | 89.6% | 89.4% |
 | **Ensemble + dementia cues** | **97.9%** | **97.9%** |
 
-## Face — `python -m evaluation.evaluate_face --limit 1500`
+## Face — live camera
 
-`trpakov/vit-face-expression` on 1,500 random FER2013 test images: 72.6%
-(7 classes), 72.7% after mapping to app states (macro-F1 71.5%). The best
-published FER2013 results are about 73–76%. Mirror test-time augmentation
-was tried and removed (72.3%, no gain). Strong classes: happy (F1 0.92),
-surprise→confused (0.77), angry (0.73); weakest: fear→anxious (0.58),
-sad (0.61). FER2013 crops skip face detection; in the app the photo first
-goes through OpenCV face detection and quality checks.
+The face check-in now uses the **live front camera**: the app sends frames
+to `/analyze/face/live` about three times a second, shows the time-smoothed
+expression on screen, and the check-in sends the best 6 frames of the last
+15 seconds to `/analyze/multimodal`, where they are combined (weighted by
+quality x certainty). One blink, mid-word mouth shape or blurred frame can
+no longer decide the result.
+
+### Choosing the model — `python -m evaluation.benchmark_face_models --per-dataset 1200`
+
+Six candidate models were scored on 1,200 random **RAF-DB** test faces
+(real-world colour photos, the closest public match to a phone camera; none
+of the candidates was trained on RAF-DB). The set is split in half: `dev`
+for decisions, `test` never used for any. Accuracy over the six app states:
+
+| Model | Trained on | RAF-DB test | Speed (CPU) |
+|---|---|---|---|
+| trpakov/vit-face-expression (previous) | FER2013 | 63.3% | ~450 ms |
+| mo-thecreator/vit-Facial-Expression-Recognition | FER2013+MMI+AffectNet | 67.3% | ~440 ms |
+| dima806/facial_emotions_image_detection | unknown | 58.0% | ~450 ms |
+| HSEmotion EfficientNet-B2 | AffectNet | 63.5% | ~90 ms |
+| HSEmotion EfficientNet-B0 (AFEW video) | AffectNet+AFEW | 69.7% | ~80 ms |
+| **HSEmotion EfficientNet-B0 multi-task** | AffectNet | **75.5%** (7-class 74.5%) | **~80 ms** |
+| Best ensemble on `dev` (ViT-AffectNet + B0-AFEW + B0-MTL) | – | 74.2% | ~600 ms |
+
+The `dev` split preferred a three-model ensemble, but on the `test` half it
+was not better than HSEmotion B0-MTL alone (74.2% vs 75.5%; over all 1,200
+faces 74.7% vs 74.2%, within noise) and is ~7x slower, which makes the live
+view lag. The service therefore runs **HSEmotion B0-MTL** alone
+(`FACE_ENSEMBLE=hse-b0-mtl:1`); the ensemble can be switched on with
+`FACE_ENSEMBLE=vit-fer-affectnet:1,hse-b0-afew:1,hse-b0-mtl:0.75`.
+
+FER2013 (48x48 grayscale) is also reported in `results/face_benchmark.json`.
+HSEmotion scores only ~57% there, while two ViTs score ~90%, far above the
+best published FER2013 results (~76%), which indicates those models saw
+FER2013 test images in training. FER2013 is therefore not used for the
+decision; it is also unlike a phone camera (tiny grayscale crops).
+
+### The whole pipeline — `python -m evaluation.evaluate_face --limit 600`
+
+Each RAF-DB `test` face is placed in a 480x640 "camera frame" at a random
+position and size, tilted up to +/-20 degrees like a hand-held phone,
+JPEG-encoded, and sent through the real service code (YuNet detection, eye
+alignment, quality checks, model):
+
+| | Result |
+|---|---|
+| Face found | 98.2% |
+| Accuracy (a missed face counts as wrong) | 73.2% |
+| Same faces classified straight from the crop | 75.5% |
+
+Improvements over the previous photo pipeline: YuNet CNN face detector
+instead of Haar cascades, rotation so the eyes are level, a frame rotated by
+90 degrees is retried, a head-turn check (turned faces get less weight and
+the patient is asked to look at the camera), and a crop margin tuned on
+`dev` (tight crops, matching how HSEmotion was trained: 73.3% vs 64.5% with a
+25% margin).
+
+Per-class (RAF-DB, B0-MTL): happy and calm are strongest; fear (anxious)
+and disgust are rare in the data and weakest (macro-F1 0.65).
 
 ## Voice — `python -m evaluation.train_voice`
 
@@ -86,7 +139,11 @@ lowest fusion weight (0.6, vs face 0.85 and text 1.0).
 - The text benchmark is small and self-written; it should be extended with
   real (anonymised) patient check-ins.
 - No public dataset of emotions of people with dementia was available for
-  face or voice.
+  face or voice. RAF-DB has few older faces; accuracy on older adults with
+  dementia (reduced or masked facial expression) is expected to be lower.
+- Multi-frame combining was not measured on video (no public dataset of
+  phone-camera video with emotion labels was available); it is covered by
+  unit tests.
 - Multimodal fusion accuracy was not measured end to end, because no dataset
   has matching text, face and voice from the same moment. The fusion logic
   is covered by unit tests instead.

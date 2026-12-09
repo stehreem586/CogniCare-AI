@@ -1,7 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Module 2: talk to the emotion service and record voice check-ins. -->
+    <!-- Module 2: talk to the emotion service, read facial expressions from
+         the live front camera and record voice check-ins. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
     <application
         android:label="cognicare_ai"
         android:name="${applicationName}"
