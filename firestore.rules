@@ -219,8 +219,10 @@ service cloud.firestore {
       allow update, delete: if isSignedIn() && resource.data.patientId == request.auth.uid;
     }
 
+    // Module 5: finished therapy activities. The patient writes them; the
+    // patient and their linked caregivers can read them.
     match /activitySessions/{document=**} {
-      allow read: if isSignedIn() && resource.data.patientId == request.auth.uid;
+      allow read: if isSignedIn() && mayViewPatientData(resource.data.patientId);
       allow create: if isSignedIn() && request.resource.data.patientId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.patientId == request.auth.uid;
     }

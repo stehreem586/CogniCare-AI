@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../data/models/therapy_models.dart';
+import '../../data/therapy_progress.dart';
 import '../widgets/therapy_common.dart';
 
 class CognitiveGameScreen extends StatefulWidget {
@@ -61,14 +64,29 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
       'She bought oranges and bread, then met her neighbor Omar near the fountain. '
       'Before going home, Lina left the bread with her sister.';
 
-  static const _cards = [
-    _MatchCard(pair: 'cat'),
-    _MatchCard(pair: 'dog'),
-    _MatchCard(pair: 'rabbit'),
-    _MatchCard(pair: 'rabbit'),
-    _MatchCard(pair: 'cat'),
-    _MatchCard(pair: 'dog'),
+  /// Pictures used for the pairs; the level decides how many.
+  static const _pairPictures = [
+    'cat',
+    'dog',
+    'rabbit',
+    'apple',
+    'flower',
+    'clock',
   ];
+
+  /// Easy 3 pairs, medium 4, hard 6 (the level adapts to recent scores).
+  static int pairsFor(TherapyDifficulty d) => switch (d) {
+    TherapyDifficulty.easy => 3,
+    TherapyDifficulty.medium => 4,
+    TherapyDifficulty.hard => 6,
+  };
+
+  late final List<_MatchCard> _cards = [
+    for (final pair in _pairPictures.take(pairsFor(widget.difficulty))) ...[
+      _MatchCard(pair: pair),
+      _MatchCard(pair: pair),
+    ],
+  ]..shuffle(Random());
 
   late final DateTime _startedAt = DateTime.now();
   late final List<_RecallQuestion> _questions = _questionsFor(
@@ -300,6 +318,12 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
     );
   }
 
+  static String _levelLabel(TherapyDifficulty d) => switch (d) {
+    TherapyDifficulty.easy => 'Easy',
+    TherapyDifficulty.medium => 'Medium',
+    TherapyDifficulty.hard => 'Hard',
+  };
+
   @override
   Widget build(BuildContext context) {
     return TherapyPage(
@@ -314,7 +338,8 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   _isCardMatch
-                      ? 'Pairs matched: ${_matchedCards.length ~/ 2} of ${_cards.length ~/ 2}'
+                      ? '${_levelLabel(widget.difficulty)} level  ·  '
+                            'Pairs matched: ${_matchedCards.length ~/ 2} of ${_cards.length ~/ 2}'
                       : 'Step ${_questionIndex + 1} of ${_questions.length}',
                   style: const TextStyle(
                     color: AppColors.textBody,
@@ -490,8 +515,8 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
     return GridView.builder(
       padding: const EdgeInsets.symmetric(vertical: 12),
       itemCount: _cards.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: _cards.length > 6 ? 4 : 3,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         childAspectRatio: 0.9,
@@ -515,8 +540,8 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
                 child: isVisible
                     ? _GameImage(
                         imageUrl: _imageUrls[card.pair]!,
-                        width: 88,
-                        height: 88,
+                        width: _cards.length > 6 ? 64 : 88,
+                        height: _cards.length > 6 ? 64 : 88,
                       )
                     : const _HiddenGameImage(),
               ),
@@ -554,9 +579,7 @@ class _AnswerOption extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected
-                  ? AppColors.brandTeal
-                  : AppColors.border,
+              color: selected ? AppColors.brandTeal : AppColors.border,
             ),
           ),
           child: Text(
@@ -656,6 +679,47 @@ class _HiddenGameImage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The card game at the patient's level: easy at first, then set from the
+/// last three games (Module 5 adaptive difficulty).
+class AdaptiveCognitiveGameScreen extends StatefulWidget {
+  const AdaptiveCognitiveGameScreen({
+    super.key,
+    required this.onComplete,
+    this.patientId,
+  });
+
+  final ValueChanged<TherapyActivityResult> onComplete;
+  final String? patientId;
+
+  @override
+  State<AdaptiveCognitiveGameScreen> createState() =>
+      _AdaptiveCognitiveGameScreenState();
+}
+
+class _AdaptiveCognitiveGameScreenState
+    extends State<AdaptiveCognitiveGameScreen> {
+  late final Future<TherapyDifficulty> _level = TherapyProgress.recent(
+    widget.patientId ?? TherapyProgress.signedInUid(),
+  ).then(TherapyProgress.gameDifficulty);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<TherapyDifficulty>(
+      future: _level,
+      builder: (context, snapshot) {
+        final level = snapshot.data;
+        if (level == null) {
+          return const TherapyPage(child: Center(child: AppLoadingView()));
+        }
+        return CognitiveGameScreen(
+          onComplete: widget.onComplete,
+          difficulty: level,
+        );
+      },
     );
   }
 }

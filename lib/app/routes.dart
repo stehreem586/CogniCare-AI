@@ -11,6 +11,8 @@ import '../features/adaptive_therapy/presentation/screens/activity_complete_scre
 import '../features/adaptive_therapy/presentation/screens/activity_detail_screen.dart';
 import '../features/adaptive_therapy/presentation/screens/assessment_session_screen.dart';
 import '../features/adaptive_therapy/presentation/screens/cognitive_game_screen.dart';
+import '../features/adaptive_therapy/presentation/screens/daily_routine_screen.dart';
+import '../features/adaptive_therapy/presentation/screens/mindfulness_exercise_screen.dart';
 import '../features/adaptive_therapy/presentation/screens/memory_exercise_screen.dart';
 import '../features/adaptive_therapy/presentation/screens/recommendation_types_screen.dart';
 import '../features/adaptive_therapy/presentation/screens/relaxation_exercise_screen.dart';
@@ -94,6 +96,8 @@ class AppRoutes {
   static const String therapyMemoryExercise = TherapyRouteNames.memoryExercise;
   static const String therapyWellness = TherapyRouteNames.wellness;
   static const String therapyComplete = TherapyRouteNames.activityComplete;
+  static const String therapyMindfulness = TherapyRouteNames.mindfulness;
+  static const String therapyRoutine = TherapyRouteNames.routine;
   static const String assessmentSession = '/assessment/session';
   static const String assessmentResults = '/assessment/results';
 
@@ -277,25 +281,49 @@ class AppRoutes {
           ),
         );
       case therapyActivity:
+        // From "All activities" the argument is the list item; its activity
+        // id picks the activity (before, every item showed breathing).
+        final activity = args is TherapyActivity
+            ? args
+            : MockTherapyCatalog.byId(
+                    args is TherapyTypeItem ? args.activityId : q['id'],
+                  ) ??
+                  MockTherapyCatalog.breathing;
         return _patientOnly(
           (context) => ActivityDetailScreen(
-            activity: args is TherapyActivity
-                ? args
-                : MockTherapyCatalog.breathing,
-            onStart: () =>
-                Navigator.of(context).pushNamed(therapyRelaxation),
+            activity: activity,
+            onStart: () => Navigator.of(
+              context,
+            ).pushNamed(TherapyRouteNames.runnerFor(activity)),
           ),
         );
       case therapyRelaxation:
         return _patientOnly(
           (context) => RelaxationExerciseScreen(
-            onComplete: () =>
-                Navigator.of(context).pushReplacementNamed(therapyComplete),
+            onComplete: (result) => Navigator.of(
+              context,
+            ).pushReplacementNamed(therapyComplete, arguments: result),
+          ),
+        );
+      case therapyMindfulness:
+        return _patientOnly(
+          (context) => MindfulnessExerciseScreen(
+            onComplete: (result) => Navigator.of(
+              context,
+            ).pushReplacementNamed(therapyComplete, arguments: result),
+          ),
+        );
+      case therapyRoutine:
+        return _patientOnly(
+          (context) => DailyRoutineScreen(
+            onComplete: (result) => Navigator.of(
+              context,
+            ).pushReplacementNamed(therapyComplete, arguments: result),
           ),
         );
       case therapyCognitiveGame:
         return _patientOnly(
-          (context) => CognitiveGameScreen(
+          (context) => AdaptiveCognitiveGameScreen(
             onComplete: (result) => Navigator.of(
               context,
             ).pushReplacementNamed(therapyComplete, arguments: result),
@@ -315,6 +343,14 @@ class AppRoutes {
         return _patientOnly(
           (context) => ActivityCompleteScreen(
             result: args is TherapyActivityResult ? args : null,
+            // Next activity opens on top of the therapy page, so Back
+            // returns there.
+            onStartNext: (next) =>
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  next.route,
+                  (r) => r.settings.name == therapy || r.isFirst,
+                  arguments: next.activity,
+                ),
             onViewNext: () => Navigator.of(context).pushNamedAndRemoveUntil(
               therapyTypes,
               (r) => r.settings.name == therapy,
@@ -461,7 +497,7 @@ class AppRoutes {
       emotionHistory, assessment, assessmentReports, therapyPlan, therapy,
       therapyTypes, therapyActivity, therapyRelaxation, therapyCognitiveGame,
       therapyMemoryExercise, therapyWellness, therapyComplete,
-      assessmentSession, assessmentResults,
+      therapyMindfulness, therapyRoutine, assessmentSession, assessmentResults,
       lifeStoryHub, memoryLibrary, lifeTimeline, relationshipMap,
       recallPrompts, recallSession, recallProgress, newMemory,
     ])

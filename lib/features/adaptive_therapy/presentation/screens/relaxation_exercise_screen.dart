@@ -1,21 +1,38 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../data/mock_therapy_data.dart';
 import '../widgets/therapy_common.dart';
 import '../widgets/therapy_illustrations.dart';
 
 class RelaxationExerciseScreen extends StatefulWidget {
   const RelaxationExerciseScreen({super.key, required this.onComplete});
 
-  final VoidCallback onComplete;
+  /// Called with the session (time spent; breathing has no score).
+  final ValueChanged<TherapyActivityResult> onComplete;
 
   @override
-  State<RelaxationExerciseScreen> createState() => _RelaxationExerciseScreenState();
+  State<RelaxationExerciseScreen> createState() =>
+      _RelaxationExerciseScreenState();
 }
 
 class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  final DateTime _startedAt = DateTime.now();
   bool _paused = false;
+
+  void _complete() => widget.onComplete(
+    TherapyActivityResult(
+      activityId: MockTherapyCatalog.breathing.id,
+      activityTitle: MockTherapyCatalog.breathing.title,
+      category: 'Relaxation',
+      correctAnswers: 0,
+      totalQuestions: 0,
+      elapsedSeconds: DateTime.now().difference(_startedAt).inSeconds,
+      difficulty: TherapyDifficulty.easy,
+      scored: false,
+    ),
+  );
 
   @override
   void initState() {
@@ -80,7 +97,11 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
               const Text(
                 'Take slow, deep breaths. This helps calm your mind and reduce stress.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textBody, fontSize: 14.5, height: 1.4),
+                style: TextStyle(
+                  color: AppColors.textBody,
+                  fontSize: 14.5,
+                  height: 1.4,
+                ),
               ),
               const Spacer(),
               AnimatedBuilder(
@@ -88,7 +109,8 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                 builder: (context, _) {
                   final t = Curves.easeInOut.transform(_controller.value);
                   final scale = 0.86 + (t * 0.18);
-                  final inhaling = _controller.status == AnimationStatus.forward ||
+                  final inhaling =
+                      _controller.status == AnimationStatus.forward ||
                       _controller.status == AnimationStatus.dismissed;
                   return Column(
                     children: [
@@ -106,7 +128,10 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                                 const Color(0xFF3BB7E6).withValues(alpha: 0.12),
                               ],
                             ),
-                            border: Border.all(color: const Color(0xFF7ED6F5), width: 10),
+                            border: Border.all(
+                              color: const Color(0xFF7ED6F5),
+                              width: 10,
+                            ),
                           ),
                           child: Center(
                             child: Column(
@@ -122,7 +147,9 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                                 ),
                                 const SizedBox(height: 4),
                                 Icon(
-                                  inhaling ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                  inhaling
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
                                   color: AppColors.primary,
                                 ),
                               ],
@@ -142,7 +169,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
               ),
               const SizedBox(height: 10),
               TextButton(
-                onPressed: widget.onComplete,
+                onPressed: _complete,
                 child: const Text(
                   'Complete Exercise',
                   style: TextStyle(

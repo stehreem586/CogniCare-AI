@@ -7,8 +7,10 @@ import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/widgets/app_ui_kit.dart';
 import '../../../emotion_analysis/data/models/emotion_models.dart';
 import '../../../profile/data/models/user_profile.dart';
+import '../../data/therapy_progress.dart';
 import '../../data/therapy_recommender.dart';
 import '../widgets/therapy_common.dart';
+import '../widgets/therapy_progress_view.dart';
 
 /// A caregiver's view of one patient's therapy (Module 5): the latest real
 /// mood check-in and the activity the patient is being offered because of
@@ -20,7 +22,11 @@ class CaregiverTherapyDashboardScreen extends StatefulWidget {
     required this.caregiverName,
     this.onViewDetails,
     this.latestMood,
+    this.sessions,
   });
+
+  /// Fixed activity history (tests). Null: loaded from Firestore.
+  final Future<List<TherapySessionRecord>?>? sessions;
 
   final UserProfile patient;
   final String caregiverName;
@@ -42,6 +48,9 @@ class _CaregiverTherapyDashboardScreenState
         widget.patient.uid,
         within: const Duration(days: 30),
       );
+
+  late final Future<List<TherapySessionRecord>?> _sessions =
+      widget.sessions ?? TherapyProgress.tryRecent(widget.patient.uid, days: 7);
 
   String get _first => AppFormat.firstName(widget.patient.name);
 
@@ -74,7 +83,10 @@ class _CaregiverTherapyDashboardScreenState
                     ? const Text(
                         'No mood check-ins yet. They appear here after the '
                         'patient (or you, from their page) does one.',
-                        style: TextStyle(color: AppColors.textBody, height: 1.4),
+                        style: TextStyle(
+                          color: AppColors.textBody,
+                          height: 1.4,
+                        ),
                       )
                     : Row(
                         children: [
@@ -166,6 +178,30 @@ class _CaregiverTherapyDashboardScreenState
                   ],
                 ),
               ),
+              // Shown only when the history can be read.
+              FutureBuilder<List<TherapySessionRecord>?>(
+                future: _sessions,
+                builder: (context, snap) {
+                  final list = snap.data;
+                  if (list == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const AppSectionTitle('Activities in the last 7 days'),
+                        const SizedBox(height: 10),
+                        TherapyWeekSummary(
+                          sessions: list,
+                          maxItems: 5,
+                          emptyText:
+                              'No therapy activities in the last 7 days.',
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 20),
               OutlinedButton.icon(
                 onPressed:
@@ -188,9 +224,11 @@ class _CaregiverTherapyDashboardScreenState
   static String _when(DateTime at) {
     final local = at.toLocal();
     final now = DateTime.now();
-    final days = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(local.year, local.month, local.day))
-        .inDays;
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(local.year, local.month, local.day)).inDays;
     final time =
         '${local.hour.toString().padLeft(2, '0')}:'
         '${local.minute.toString().padLeft(2, '0')}';

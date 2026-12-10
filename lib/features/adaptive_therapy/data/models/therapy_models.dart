@@ -271,6 +271,7 @@ class TherapyActivityResult {
     required this.totalQuestions,
     required this.elapsedSeconds,
     required this.difficulty,
+    this.scored = true,
   });
 
   final String activityId;
@@ -280,6 +281,10 @@ class TherapyActivityResult {
   final int totalQuestions;
   final int elapsedSeconds;
   final TherapyDifficulty difficulty;
+
+  /// False for activities without right or wrong answers (breathing,
+  /// mindfulness): no score is shown or used for difficulty.
+  final bool scored;
 
   int get percentage => totalQuestions == 0
       ? 0

@@ -11,11 +11,7 @@ import 'recommendation_home_screen.dart';
 /// The patient's therapy page (Module 5): today's suggestion, chosen from the
 /// latest mood check-in, and the other activity types.
 class PatientTherapyShell extends StatefulWidget {
-  const PatientTherapyShell({
-    super.key,
-    this.activities,
-    this.recommendation,
-  });
+  const PatientTherapyShell({super.key, this.activities, this.recommendation});
 
   final List<TherapyActivity>? activities;
 
@@ -27,24 +23,31 @@ class PatientTherapyShell extends StatefulWidget {
 }
 
 class _PatientTherapyShellState extends State<PatientTherapyShell> {
-  late Future<MoodRecommendation> _recommendation;
+  late Future<TherapyOverview> _overview;
 
   @override
   void initState() {
     super.initState();
-    final fixed = widget.recommendation;
-    if (fixed != null) {
-      _recommendation = Future.value(fixed);
-    } else {
-      // The patient's own page speaks to them as "you".
-      _recommendation = TherapyRecommender.load(
-        AuthStateService.instance.currentFirebaseUser?.uid,
-      );
-    }
+    _load();
   }
 
-  void _go(String route, {Object? args}) =>
-      AppNavigator.push(context, route, args: args);
+  void _load() {
+    final fixed = widget.recommendation;
+    // The patient's own page speaks to them as "you".
+    _overview = fixed != null
+        ? Future.value(TherapyOverview(recommendation: fixed))
+        : TherapyOverview.load(
+            AuthStateService.instance.currentFirebaseUser?.uid,
+          );
+  }
+
+  /// Opens an activity; back on this page, the suggestion and week are
+  /// refreshed (the activity may have been finished).
+  Future<void> _go(String route, {Object? args}) async {
+    await AppNavigator.push(context, route, args: args);
+    if (!mounted || widget.recommendation != null) return;
+    setState(_load);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +57,12 @@ class _PatientTherapyShellState extends State<PatientTherapyShell> {
           children: [
             const AppPageHeader(title: 'Therapy activities'),
             Expanded(
-              child: FutureBuilder<MoodRecommendation>(
-                future: _recommendation,
+              child: FutureBuilder<TherapyOverview>(
+                future: _overview,
                 builder: (context, snapshot) {
-                  final rec = snapshot.data;
-                  if (rec == null) return const AppLoadingView();
+                  final overview = snapshot.data;
+                  if (overview == null) return const AppLoadingView();
+                  final rec = overview.recommendation;
                   return RecommendationHomeScreen(
                     activities: widget.activities,
                     recommendedActivity: rec.activity,
@@ -68,9 +72,14 @@ class _PatientTherapyShellState extends State<PatientTherapyShell> {
                         _go(rec.route, args: rec.activity),
                     onOpenTypes: () => _go(TherapyRouteNames.types),
                     onOpenWellness: () => _go(TherapyRouteNames.wellness),
-                    onOpenCognitive: () =>
-                        _go(TherapyRouteNames.cognitiveGame),
+                    onOpenCognitive: () => _go(TherapyRouteNames.cognitiveGame),
                     onOpenMemory: () => _go(TherapyRouteNames.memoryExercise),
+                    sessions: widget.recommendation != null
+                        ? null
+                        : overview.sessions,
+                    savedActivities: overview.savedActivities,
+                    onOpenActivity: (a) =>
+                        _go(TherapyRouteNames.activityDetail, args: a),
                   );
                 },
               ),
