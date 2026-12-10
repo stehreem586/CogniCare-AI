@@ -41,6 +41,27 @@ abstract class CaregiverRemoteDataSource {
 class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
   final FirebaseFirestore _firestore;
 
+  /// The caregiver's linked patients from the last fetch, so opening a
+  /// patient's pages does not download the whole list again every time.
+  /// Only used to route pages faster: Firestore rules still check the link
+  /// on every read. Kept for [_linkedCacheLife]; cleared on sign-out and
+  /// account switch (AuthStateService.clearPatientCaches).
+  static final Map<String, (DateTime, List<UserProfile>)> _linkedCache = {};
+  static const Duration _linkedCacheLife = Duration(minutes: 2);
+
+  /// Fresh cached linked patients of [caregiverId], or null.
+  static List<UserProfile>? cachedLinkedPatients(String caregiverId) {
+    final entry = _linkedCache[caregiverId];
+    if (entry == null) return null;
+    if (DateTime.now().difference(entry.$1) > _linkedCacheLife) {
+      _linkedCache.remove(caregiverId);
+      return null;
+    }
+    return entry.$2;
+  }
+
+  static void clearLinkedCache() => _linkedCache.clear();
+
   CaregiverRemoteDataSourceImpl({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
 
@@ -68,15 +89,17 @@ class CaregiverRemoteDataSourceImpl implements CaregiverRemoteDataSource {
   }) async {
     try {
       final links = await getLinkedPatients(caregiverId: caregiverId);
-      if (links.isEmpty) return [];
-
-      final List<UserProfile> patientProfiles = [];
-      for (final link in links) {
-        final profile = await getPatientProfile(patientId: link.patientId);
-        if (profile != null) {
-          patientProfiles.add(profile);
-        }
+      if (links.isEmpty) {
+        _linkedCache[caregiverId] = (DateTime.now(), const []);
+        return [];
       }
+
+      // All profiles at once instead of one after another.
+      final profiles = await Future.wait([
+        for (final link in links) getPatientProfile(patientId: link.patientId),
+      ]);
+      final patientProfiles = profiles.whereType<UserProfile>().toList();
+      _linkedCache[caregiverId] = (DateTime.now(), patientProfiles);
       return patientProfiles;
     } catch (e) {
       throw AppException.fromFirebaseException(e);

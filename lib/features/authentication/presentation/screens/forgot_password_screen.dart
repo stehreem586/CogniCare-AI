@@ -49,7 +49,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return route.isFirst;
     });
     if (!foundLogin) {
-      navigator.pushReplacementNamed(AppRoutes.login);
+      try {
+        navigator.pushReplacementNamed(AppRoutes.login);
+      } catch (_) {
+        navigator.maybePop();
+      }
     }
   }
 
@@ -60,20 +64,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _isLoading = true;
       });
 
+      var sent = false;
       try {
         await _authRepository.resetPassword(
           email: _emailController.text.trim(),
         );
         if (!mounted) return;
+        sent = true;
 
         SnackbarUtils.showSuccess(
           context,
           'Password reset link sent! Check your email inbox & Spam folder.',
         );
-
-        await Future.delayed(const Duration(milliseconds: 1500));
-        if (!mounted) return;
-        _navigateToLogin();
       } catch (e) {
         if (!mounted) return;
         final appException = AppException.fromFirebaseException(e);
@@ -84,6 +86,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             _isLoading = false;
           });
         }
+      }
+      // Outside the try: a navigation problem must never be reported as a
+      // failed reset (the email has already been sent).
+      if (sent) {
+        await Future.delayed(const Duration(milliseconds: 1500));
+        if (mounted) _navigateToLogin();
       }
     }
   }
@@ -209,16 +217,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                   horizontal: 20,
                                   vertical: 16,
                                 ),
-                                border: _pillBorder(const Color(0xFFCDE3F5)),
+                                border: _pillBorder(AppColors.borderBlue),
                                 enabledBorder:
-                                    _pillBorder(const Color(0xFFCDE3F5)),
+                                    _pillBorder(AppColors.borderBlue),
                                 focusedBorder: _pillBorder(
                                   AppColors.splashButtonTop,
                                   width: 1.8,
                                 ),
-                                errorBorder: _pillBorder(Colors.redAccent),
+                                errorBorder: _pillBorder(AppColors.error),
                                 focusedErrorBorder: _pillBorder(
-                                  Colors.redAccent,
+                                  AppColors.error,
                                   width: 1.8,
                                 ),
                               ),

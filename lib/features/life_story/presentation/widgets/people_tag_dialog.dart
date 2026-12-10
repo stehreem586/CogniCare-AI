@@ -104,7 +104,7 @@ class _PeopleTagDialogState extends State<PeopleTagDialog> {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: const BorderSide(color: AppColors.borderStrong),
                       ),
                     ),
                     onSubmitted: _addTag,
@@ -146,8 +146,8 @@ class _PeopleTagDialogState extends State<PeopleTagDialog> {
                 runSpacing: 6,
                 children: _tags.map((person) {
                   return Chip(
-                    backgroundColor: const Color(0xFFEFF6FF),
-                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                    backgroundColor: AppColors.surfaceBlue,
+                    side: const BorderSide(color: AppColors.primarySoft),
                     avatar: CircleAvatar(
                       backgroundColor: AppColors.primary,
                       child: Text(
@@ -170,7 +170,7 @@ class _PeopleTagDialogState extends State<PeopleTagDialog> {
                     deleteIcon: const Icon(
                       Icons.close_rounded,
                       size: 16,
-                      color: Colors.redAccent,
+                      color: AppColors.error,
                     ),
                     onDeleted: () => _removeTag(person),
                   );
@@ -197,8 +197,8 @@ class _PeopleTagDialogState extends State<PeopleTagDialog> {
               ) {
                 return ActionChip(
                   label: Text('+ $p', style: const TextStyle(fontSize: 12)),
-                  backgroundColor: const Color(0xFFF1F5F9),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  backgroundColor: AppColors.surfaceSubtle,
+                  side: const BorderSide(color: AppColors.border),
                   onPressed: () => _addTag(p),
                 );
               }).toList(),

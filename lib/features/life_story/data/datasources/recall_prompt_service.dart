@@ -4,12 +4,16 @@ import '../models/recall_prompt_model.dart';
 import 'recall_session_service.dart';
 
 class RecallPromptService {
-  static final RecallPromptService _instance = RecallPromptService._internal();
-  factory RecallPromptService() => _instance;
-  RecallPromptService._internal();
+  /// One instance per screen: prompts belong to one patient and must never
+  /// be shared between patients (Module 4 data isolation).
+  RecallPromptService();
 
   List<RecallPromptModel> _prompts = [];
-  String smartScheduleTime = '5:00 PM';
+
+  // The caregiver's chosen daily time; app-wide preference (not patient data).
+  static String _smartScheduleTime = '5:00 PM';
+  String get smartScheduleTime => _smartScheduleTime;
+  set smartScheduleTime(String value) => _smartScheduleTime = value;
 
   List<RecallPromptModel> get prompts => List.unmodifiable(_prompts);
 
@@ -240,8 +244,14 @@ class RecallPromptService {
           ),
         )
         .toList();
-    final pool = unseen.isNotEmpty ? unseen : allCandidates;
-    final chosen = pool[rng.nextInt(pool.length)];
+    if (unseen.isEmpty) {
+      // Every question for these memories is already listed: bring one back
+      // to the top instead of adding a duplicate.
+      final again = _prompts.removeAt(rng.nextInt(_prompts.length));
+      _prompts.insert(0, again);
+      return again;
+    }
+    final chosen = unseen[rng.nextInt(unseen.length)];
 
     final newPrompt = _materializeCandidate(chosen);
     _prompts.insert(0, newPrompt);
@@ -252,7 +262,15 @@ class RecallPromptService {
   void clear() => _prompts = [];
 
   /// Replaces the in-memory list with prompts loaded from Firestore.
-  void replaceAll(List<RecallPromptModel> items) => _prompts = [...items];
+  /// Duplicates (same memory and question, e.g. saved by older versions)
+  /// are dropped, keeping the first one.
+  void replaceAll(List<RecallPromptModel> items) {
+    final seen = <String>{};
+    _prompts = [
+      for (final p in items)
+        if (seen.add('${p.memoryId}::${p.question.trim().toLowerCase()}')) p,
+    ];
+  }
 
   /// Builds one accurate prompt for a specific [memory] using [allMemories] for
   /// same-category distractors.

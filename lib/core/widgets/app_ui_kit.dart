@@ -16,22 +16,22 @@ class AppGradients {
   static const LinearGradient hero = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF0A60C2), Color(0xFF074393)],
+    colors: [AppColors.splashButtonTop, AppColors.splashButtonBottom],
   );
   static const LinearGradient blue = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2E86D8), Color(0xFF0A60C2)],
+    colors: [Color(0xFF2E86D8), AppColors.splashButtonTop],
   );
   static const LinearGradient teal = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1DB978), Color(0xFF0099A8)],
+    colors: [AppColors.brandTeal, AppColors.splashTeal],
   );
   static const LinearGradient amber = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFF5A623), Color(0xFFF2C14E)],
+    colors: [AppColors.warning, Color(0xFFF2C14E)],
   );
 }
 
@@ -87,16 +87,19 @@ class AppBackdrop extends StatelessWidget {
             ),
           ),
         ),
+        // Opacity on the image itself is far cheaper than an Opacity widget
+        // (no extra full-screen layer); the image is shared and cached by
+        // Flutter, so every page reuses the same decoded picture.
         Positioned.fill(
-          child: Opacity(
-            opacity: 0.45,
-            child: Image.asset(
-              assetPath ?? AppAssets.bg2,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              errorBuilder: (context, error, stackTrace) =>
-                  const SizedBox.shrink(),
-            ),
+          child: Image.asset(
+            assetPath ?? AppAssets.bg2,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            opacity: const AlwaysStoppedAnimation(0.45),
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.low,
+            errorBuilder: (context, error, stackTrace) =>
+                const SizedBox.shrink(),
           ),
         ),
         child,
@@ -128,10 +131,10 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: shape,
-        border: Border.all(color: const Color(0xFFE2EEF8)),
+        border: Border.all(color: AppColors.borderSoft),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x140B4F91),
+            color: AppColors.shadowSoft,
             blurRadius: 18,
             offset: Offset(0, 6),
           ),
@@ -267,7 +270,10 @@ class AppHeroCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(22),
         decoration: const BoxDecoration(gradient: AppGradients.hero),
+        // The card's rounded clip trims the circles; the Stack must not cut
+        // them into squares.
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             Positioned(
               right: -50,
@@ -320,7 +326,7 @@ class AppHeroCard extends StatelessWidget {
                 Text(
                   subtitle,
                   style: const TextStyle(
-                    color: Color(0xFFD6E8F8),
+                    color: AppColors.onHeroMuted,
                     fontSize: 14.5,
                     height: 1.4,
                   ),
@@ -428,7 +434,7 @@ class AppAvatar extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x290B4F91),
+            color: AppColors.shadow,
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -493,6 +499,98 @@ class AppEmptyState extends StatelessWidget {
               height: 1.4,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One option of an [AppPillTabs].
+class AppPillTab<T> {
+  const AppPillTab(this.value, this.label, {this.icon});
+
+  final T value;
+  final String label;
+  final IconData? icon;
+}
+
+/// Large pill switch (the selected option is solid blue), used wherever a
+/// page offers two or three views: check-up / progress, 7 / 30 days, eras.
+class AppPillTabs<T> extends StatelessWidget {
+  const AppPillTabs({
+    super.key,
+    required this.tabs,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<AppPillTab<T>> tabs;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(27),
+        border: Border.all(color: AppColors.borderSoft),
+      ),
+      child: Row(
+        children: [
+          for (final tab in tabs)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: tab.value == selected,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(tab.value),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: tab.value == selected
+                          ? AppColors.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(23),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (tab.icon != null) ...[
+                          Icon(
+                            tab.icon,
+                            size: 20,
+                            color: tab.value == selected
+                                ? Colors.white
+                                : AppColors.textBody,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: tab.value == selected
+                                  ? Colors.white
+                                  : AppColors.textBody,
+                              fontSize: 16,
+                              fontWeight: tab.value == selected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

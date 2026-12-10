@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../data/repositories/memory_repository_impl.dart';
+import '../../../../app/routes.dart';
+import '../../../../app/route_args.dart';
 import '../../../../core/utils/snackbar_utils.dart';
 import '../../data/models/memory_model.dart';
 import '../../domain/repositories/memory_repository.dart';
@@ -33,15 +37,29 @@ class MemoryDetailActions extends StatelessWidget {
     if (closeBottomSheet) {
       navigator.pop();
     }
-    final updated = await navigator.push<MemoryModel>(
-      MaterialPageRoute(
-        builder: (_) => NewMemoryScreen(
-          memoryRepository: memoryRepository,
-          patientId: memory.patientId.isNotEmpty ? memory.patientId : patientId,
-          existingMemory: memory,
+    final targetId = memory.patientId.isNotEmpty ? memory.patientId : patientId;
+    final MemoryModel? updated;
+    if (memoryRepository is MemoryRepositoryImpl) {
+      // Normal app: the guarded edit route (URL carries the patient).
+      final args = MemoryEditArgs(patientId: targetId, memory: memory);
+      final result = await navigator.pushNamed<Object?>(
+        AppRoutes.withQuery(AppRoutes.newMemory, args.toQuery()),
+        arguments: args,
+      );
+      updated = result is MemoryModel ? result : null;
+    } else {
+      // A custom repository was injected (widget tests, previews). It cannot
+      // travel through a route, so open the form directly with it.
+      updated = await navigator.push<MemoryModel>(
+        MaterialPageRoute(
+          builder: (_) => NewMemoryScreen(
+            memoryRepository: memoryRepository,
+            patientId: targetId,
+            existingMemory: memory,
+          ),
         ),
-      ),
-    );
+      );
+    }
     if (updated != null) {
       onEdited(updated);
     }
@@ -70,7 +88,7 @@ class MemoryDetailActions extends StatelessWidget {
           ElevatedButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
             ),
             child: const Text('Delete'),
@@ -121,8 +139,8 @@ class MemoryDetailActions extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF0066BD),
-              side: const BorderSide(color: Color(0xFFBFDBFE), width: 1.3),
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primarySoft, width: 1.3),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -147,8 +165,8 @@ class MemoryDetailActions extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red.shade700,
-              side: BorderSide(color: Colors.red.shade200, width: 1.3),
+              foregroundColor: AppColors.errorDark,
+              side: BorderSide(color: AppColors.errorLight, width: 1.3),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -43,8 +43,7 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_currentProfile == null) {
-      final routeArg = ModalRoute.of(context)?.settings.arguments as UserProfile?;
-      _currentProfile = routeArg ?? widget.profile;
+      _currentProfile = widget.profile;
       if (_currentProfile != null) {
         _populateFields(_currentProfile!);
         _isLoading = false;
@@ -186,12 +185,10 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Edit Profile'),
-      ),
-      body: AppBackdrop(child: _isLoading
+    return AppScaffold(
+      title: 'Edit profile',
+      padding: EdgeInsets.zero,
+      body: _isLoading
           ? const AppLoader(message: 'Loading profile data...')
           : SafeArea(
               child: SingleChildScrollView(
@@ -202,15 +199,6 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Edit Personal Information',
-                        style: TextStyle(
-                          color: AppColors.titleNavy,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
                       Text(
                         'Email: ${_currentProfile?.email ?? "N/A"}',
                         style: const TextStyle(
@@ -257,7 +245,7 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
                   ),
                 ),
               ),
-            )),
+            ),
     );
   }
 }

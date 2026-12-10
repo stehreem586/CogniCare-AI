@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/mock_therapy_data.dart';
 import '../../data/models/therapy_models.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 import '../widgets/therapy_illustrations.dart';
 
@@ -104,15 +104,15 @@ class _MemoryExerciseScreenState extends State<MemoryExerciseScreen> {
               const TherapyBackHeader(title: 'Memory Exercises'),
               if (!_isRecalling) ...[
                 TherapyCard(
-                  color: const Color(0xFFE7F7F1),
+                  color: AppColors.successLight,
                   child: const Row(
                     children: [
-                      Icon(Icons.visibility_rounded, color: TherapyColors.tealDark, size: 28),
+                      Icon(Icons.visibility_rounded, color: AppColors.brandTeal, size: 28),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Study the park scene. You will answer three questions after the timer.',
-                          style: TextStyle(color: TherapyColors.body, fontSize: 13, height: 1.35),
+                          style: TextStyle(color: AppColors.textBody, fontSize: 13, height: 1.35),
                         ),
                       ),
                     ],
@@ -141,7 +141,7 @@ class _MemoryExerciseScreenState extends State<MemoryExerciseScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Question ${_questionIndex + 1} of ${_questions.length}',
-                    style: const TextStyle(color: TherapyColors.body, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: AppColors.textBody, fontWeight: FontWeight.w600),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -149,7 +149,7 @@ class _MemoryExerciseScreenState extends State<MemoryExerciseScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     _questions[_questionIndex].prompt,
-                    style: const TextStyle(color: TherapyColors.navy, fontSize: 22, fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: AppColors.titleNavy, fontSize: 22, fontWeight: FontWeight.w800),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -192,7 +192,7 @@ class _MemoryAnswerOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFE7F7F1) : Colors.white,
+      color: selected ? AppColors.successLight : Colors.white,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -204,13 +204,13 @@ class _MemoryAnswerOption extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? TherapyColors.tealDark : const Color(0xFFD8E5EA),
+              color: selected ? AppColors.brandTeal : AppColors.border,
             ),
           ),
           child: Text(
             label,
             style: const TextStyle(
-              color: TherapyColors.navy,
+              color: AppColors.titleNavy,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),

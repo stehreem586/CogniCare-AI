@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_ui_kit.dart';
 
+import '../../app/route_args.dart';
 import '../../app/routes.dart';
 import 'data/repositories/adaptive_therapy_repository.dart';
 import 'data/models/therapy_models.dart';
 import 'presentation/screens/assessment_home_screen.dart';
 import 'presentation/screens/assessment_reports_screen.dart';
-import 'presentation/screens/assessment_session_screen.dart';
-import 'presentation/theme/therapy_colors.dart';
-import 'presentation/widgets/therapy_bottom_nav.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_tokens.dart';
+import '../../core/widgets/app_scaffold.dart';
 import 'services/assessment_service.dart';
 
 class AssessmentModule extends StatefulWidget {
@@ -64,7 +66,7 @@ class _AssessmentModuleState extends State<AssessmentModule> {
               child: Text(
                 'Please sign in to use cognitive assessments.\n\n${snapshot.error ?? ''}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: TherapyColors.navy, fontSize: 21),
+                style: const TextStyle(color: AppColors.titleNavy, fontSize: 21),
               ),
             ),
           ),
@@ -88,7 +90,9 @@ class _AssessmentShell extends StatefulWidget {
 }
 
 class _AssessmentShellState extends State<_AssessmentShell> {
-  late TherapyModuleTab _tab = widget.initialTab;
+  late TherapyModuleTab _tab = widget.initialTab == TherapyModuleTab.reports
+      ? TherapyModuleTab.reports
+      : TherapyModuleTab.home;
   late List<AssessmentActivityDefinition> _selectedActivities =
       widget.load.selectedActivities;
   late List<AssessmentSessionReport> _reports = widget.load.reports;
@@ -96,151 +100,110 @@ class _AssessmentShellState extends State<_AssessmentShell> {
     ...widget.load.previousCombinations,
   ];
 
-  void _startAssessment() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AssessmentSessionScreen(
-          activities: _selectedActivities,
-          onFinished: (report) {
-            setState(() {
-              _reports = [report, ..._reports];
-              _previousCombinations = [
-                ..._previousCombinations,
-                {
-                  for (final activity in report.activityScores)
-                    activity.activityId,
-                },
-              ];
-              _selectedActivities = AssessmentService.selectActivities(
-                previousCombinations: _previousCombinations,
-              );
-            });
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute<void>(
-                builder: (_) => AssessmentResultsScreen(
-                  report: report,
-                  onDone: () => Navigator.of(context).pop(),
-                ),
-              ),
-            );
-          },
-        ),
+  Future<void> _startAssessment() async {
+    // The session screen saves its own results and then replaces itself with
+    // the results page, handing the report back here.
+    final report = await Navigator.of(context).pushNamed<Object?>(
+      AppRoutes.assessmentSession,
+      arguments: AssessmentSessionArgs(
+        activities: _selectedActivities,
+        previousCombinations: _previousCombinations,
       ),
     );
+    if (report is! AssessmentSessionReport || !mounted) return;
+    setState(() {
+      _reports = [report, ..._reports];
+      _previousCombinations = [
+        ..._previousCombinations,
+        {for (final activity in report.activityScores) activity.activityId},
+      ];
+      _selectedActivities = AssessmentService.selectActivities(
+        previousCombinations: _previousCombinations,
+      );
+    });
   }
 
-  void _setTab(int index) {
-    final tab = TherapyModuleTab.values[index];
-    if (tab == TherapyModuleTab.profile) {
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).pushNamed(AppRoutes.patientProfile);
-      return;
-    }
-    setState(() => _tab = tab);
-  }
+  void _setTab(TherapyModuleTab tab) => setState(() => _tab = tab);
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      AssessmentHomeScreen(
-        reports: _reports,
-        onStart: _startAssessment,
-        onReports: () => _setTab(TherapyModuleTab.reports.index),
-      ),
-      AssessmentReportsScreen(
-        key: ValueKey('${widget.load.patientId}-reports-${_reports.length}'),
-        patientId: widget.load.patientId,
-        onBack: () => _setTab(TherapyModuleTab.home.index),
-      ),
-      const SizedBox.shrink(),
-      _MoreAssessmentTab(
-        onReports: () => _setTab(TherapyModuleTab.reports.index),
-        onMemoryActivities: () => Navigator.of(
-          context,
-          rootNavigator: true,
-        ).pushNamed(
-          AppRoutes.recallPrompts,
-          arguments: {
-            'patientId': widget.load.patientId,
-            'readOnly': true,
-          },
-        ),
-      ),
-    ];
-
+    final showReports = _tab == TherapyModuleTab.reports;
     return Scaffold(
-      body: IndexedStack(index: _tab.index, children: pages),
-      bottomNavigationBar: TherapyBottomNav(index: _tab.index, onTap: _setTab),
+      backgroundColor: AppColors.bgGradientTop,
+      body: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: AppPageHeader(title: 'Memory check-up'),
+              ),
+            ),
+          ),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.page,
+                AppSpacing.sm,
+                AppSpacing.page,
+                AppSpacing.xs,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: AppPillTabs<TherapyModuleTab>(
+                    tabs: const [
+                      AppPillTab(
+                        TherapyModuleTab.home,
+                        'Check-up',
+                        icon: Icons.psychology_rounded,
+                      ),
+                      AppPillTab(
+                        TherapyModuleTab.reports,
+                        'My progress',
+                        icon: Icons.insights_rounded,
+                      ),
+                    ],
+                    selected: showReports
+                        ? TherapyModuleTab.reports
+                        : TherapyModuleTab.home,
+                    onChanged: _setTab,
+                  ),
+                ),
+              ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: IndexedStack(
+                index: showReports ? 1 : 0,
+                children: [
+                  AssessmentHomeScreen(
+                    reports: _reports,
+                    onStart: _startAssessment,
+                    onReports: () => _setTab(TherapyModuleTab.reports),
+                  ),
+                  AssessmentReportsScreen(
+                    key: ValueKey(
+                      '${widget.load.patientId}-reports-${_reports.length}',
+                    ),
+                    patientId: widget.load.patientId,
+                    embedded: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
-}
-
-class _MoreAssessmentTab extends StatelessWidget {
-  const _MoreAssessmentTab({
-    required this.onReports,
-    required this.onMemoryActivities,
-  });
-  final VoidCallback onReports;
-  final VoidCallback onMemoryActivities;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'More',
-          style: TextStyle(
-            color: TherapyColors.navy,
-            fontSize: 32,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 18),
-        _MoreButton(
-          label: 'Assessment reports',
-          icon: Icons.history_rounded,
-          onPressed: onReports,
-        ),
-        const SizedBox(height: 14),
-        _MoreButton(
-          label: 'Memory activities',
-          icon: Icons.psychology_rounded,
-          onPressed: onMemoryActivities,
-        ),
-      ],
-    ),
-  );
-}
-
-class _MoreButton extends StatelessWidget {
-  const _MoreButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: onPressed,
-    icon: Icon(icon, size: 30),
-    label: Text(
-      label,
-      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-    ),
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(64),
-      alignment: Alignment.centerLeft,
-      foregroundColor: TherapyColors.primary,
-      side: const BorderSide(color: TherapyColors.primary, width: 2),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
-  );
 }
 
 class _AssessmentLoad {
@@ -261,5 +224,9 @@ class _ModuleState extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Scaffold(body: child);
+  Widget build(BuildContext context) => AppScaffold(
+    title: 'Memory check-up',
+    body: child,
+  );
 }
+

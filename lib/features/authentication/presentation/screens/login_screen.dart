@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
@@ -6,7 +7,6 @@ import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../../../services/auth_state_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../widgets/auth_background.dart';
@@ -64,20 +64,9 @@ class _LoginScreenState extends State<LoginScreen> {
         });
 
         if (user != null) {
-          AuthStateService.instance.setCurrentUser(user);
           SnackbarUtils.showSuccess(context, 'Logged in successfully!');
-
-          if (user.role == 'caregiver') {
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AppRoutes.caregiverDashboard,
-              (route) => false,
-            );
-          } else {
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AppRoutes.adaptiveTherapy,
-              (route) => false,
-            );
-          }
+          // Fresh stack: back cannot return to the login page.
+          AppNavigator.signedIn(context, user);
         }
       } catch (e) {
         if (!mounted) return;
@@ -94,11 +83,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _navigateToForgotPassword() {
-    Navigator.of(context).pushNamed(AppRoutes.forgotPassword);
+    AppNavigator.push(context, AppRoutes.forgotPassword);
   }
 
   void _navigateToSignUp() {
-    Navigator.of(context).pushNamed(AppRoutes.signup);
+    AppNavigator.push(context, AppRoutes.signup);
   }
 
   @override

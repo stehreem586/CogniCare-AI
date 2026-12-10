@@ -310,4 +310,20 @@ void main() {
       expect(sq.prompt, 'Where was this photo taken?');
     }
   });
+
+  test('Generate never adds the same question twice, and loading drops duplicates', () {
+    final service = RecallPromptService()..clear();
+    final memories = [_memory('m1', 'Eid', 'Islamabad', ['Sana'])];
+    for (var i = 0; i < 25; i++) {
+      service.generatePromptFromMemories(memories, random: Random(i));
+    }
+    String key(RecallPromptModel p) =>
+        '${p.memoryId}::${p.question.trim().toLowerCase()}';
+    final keys = service.prompts.map(key).toList();
+    expect(keys.toSet().length, keys.length);
+
+    final first = service.prompts.first;
+    service.replaceAll([first, first.copyWith(id: 'saved-twice'), first]);
+    expect(service.prompts.length, 1);
+  });
 }

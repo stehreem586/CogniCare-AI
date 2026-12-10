@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 class VoiceMemoWidget extends StatefulWidget {
   final int initialDurationSeconds;
@@ -64,7 +65,7 @@ class _VoiceMemoWidgetState extends State<VoiceMemoWidget> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       child: Row(
         children: [
@@ -75,7 +76,7 @@ class _VoiceMemoWidgetState extends State<VoiceMemoWidget> {
               width: 44,
               height: 44,
               decoration: const BoxDecoration(
-                color: Color(0xFF2EAA55),
+                color: AppColors.success,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
@@ -117,7 +118,7 @@ class _VoiceMemoWidgetState extends State<VoiceMemoWidget> {
             style: const TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+              color: AppColors.textMuted,
               letterSpacing: 0.2,
             ),
           ),
@@ -160,7 +161,7 @@ class _VoiceMemoWidgetState extends State<VoiceMemoWidget> {
         decoration: BoxDecoration(
           color: isHighlighted
               ? const Color(0xFF2B6CB0)
-              : const Color(0xFFCBD5E1),
+              : AppColors.borderStrong,
           borderRadius: BorderRadius.circular(2),
         ),
       );

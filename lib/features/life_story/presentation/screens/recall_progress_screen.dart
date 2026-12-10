@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../app/app_navigator.dart';
 
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -37,7 +39,7 @@ class _RecallProgressScreenState extends State<RecallProgressScreen> {
 
   Color _scoreColor(int score) {
     if (score >= 70) return AppColors.brandTeal;
-    if (score >= 50) return const Color(0xFFF5A623);
+    if (score >= 50) return AppColors.warning;
     return const Color(0xFFE5645F);
   }
 
@@ -46,21 +48,16 @@ class _RecallProgressScreenState extends State<RecallProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgGradientTop,
-      appBar: AppBar(
-        title: const Text('Recall progress'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: AppColors.titleNavy,
-        actions: [
+    return AppScaffold(
+      title: 'Recall progress',
+      padding: EdgeInsets.zero,
+      actions: [
           IconButton(
             tooltip: 'Refresh',
             onPressed: _reload,
             icon: const Icon(Icons.refresh_rounded),
           ),
-        ],
-      ),
+      ],
       body: FutureBuilder<List<RecallSessionResult>>(
         future: _future,
         builder: (context, snapshot) {
@@ -83,13 +80,11 @@ class _RecallProgressScreenState extends State<RecallProgressScreen> {
               ),
               const SizedBox(height: 14),
               _ActionRow(
-                onPrompts: () => Navigator.pushNamed(
+                onPrompts: () => AppNavigator.toPatientId(
                   context,
                   AppRoutes.recallPrompts,
-                  arguments: {
-                    'patientId': widget.patientId,
-                    'readOnly': false,
-                  },
+                  widget.patientId,
+                  patientName: widget.patientName,
                 ),
               ),
               const SizedBox(height: 16),
@@ -120,7 +115,7 @@ class _RecallProgressScreenState extends State<RecallProgressScreen> {
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
       boxShadow: const [
-        BoxShadow(color: Color(0x140B4F91), blurRadius: 12, offset: Offset(0, 4)),
+        BoxShadow(color: AppColors.shadowSoft, blurRadius: 12, offset: Offset(0, 4)),
       ],
     ),
     child: child,
@@ -279,7 +274,7 @@ class _RecallProgressScreenState extends State<RecallProgressScreen> {
                       value: entry.value / 100,
                       minHeight: 9,
                       color: _scoreColor(entry.value),
-                      backgroundColor: const Color(0xFFE6EEF6),
+                      backgroundColor: AppColors.borderSoft,
                     ),
                   ),
                 ],

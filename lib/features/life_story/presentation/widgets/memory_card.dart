@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/models/memory_model.dart';
 import 'memory_detail_actions.dart';
 import 'memory_illustration.dart';
@@ -67,7 +68,7 @@ class MemoryCard extends StatelessWidget {
                       colors: [
                         Colors.transparent,
                         Color(0x22000000),
-                        Color(0xCC000000),
+                        AppColors.scrim,
                       ],
                       stops: [0.3, 0.65, 1.0],
                     ),
@@ -105,7 +106,7 @@ class MemoryCard extends StatelessWidget {
                           letterSpacing: -0.2,
                           shadows: [
                             Shadow(
-                              color: Colors.black54,
+                              color: AppColors.textSecondary,
                               blurRadius: 4,
                               offset: Offset(0, 1),
                             ),

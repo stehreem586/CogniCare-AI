@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/models/relationship_node_model.dart';
 
 class RelationshipGraphPainter extends CustomPainter {
@@ -74,12 +75,12 @@ class RelationshipGraphPainter extends CustomPainter {
 
   void _paintCenterGlow(Canvas canvas, Offset center) {
     final outerHalo = Paint()
-      ..color = const Color(0xFF2EAA55).withValues(alpha: 0.12 * animationProgress)
+      ..color = AppColors.success.withValues(alpha: 0.12 * animationProgress)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, 66, outerHalo);
 
     final middleHalo = Paint()
-      ..color = const Color(0xFF2EAA55).withValues(alpha: 0.22 * animationProgress)
+      ..color = AppColors.success.withValues(alpha: 0.22 * animationProgress)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, 46, middleHalo);
   }
@@ -89,7 +90,7 @@ class RelationshipGraphPainter extends CustomPainter {
     canvas.drawCircle(
       center,
       centerRadius,
-      Paint()..color = const Color(0xFF0F325E),
+      Paint()..color = AppColors.navyDeep,
     );
     canvas.drawCircle(
       center,
@@ -119,7 +120,7 @@ class RelationshipGraphPainter extends CustomPainter {
       canvas,
       center: Offset(center.dx, center.dy + centerRadius + 12),
       text: shortName,
-      bgColor: const Color(0xFF0F325E),
+      bgColor: AppColors.navyDeep,
       borderColor: const Color(0xFF4ADE80),
       maxWidth: 96,
     );
@@ -146,7 +147,7 @@ class RelationshipGraphPainter extends CustomPainter {
       final linePaint = Paint()
         ..color = highlighted
             ? const Color(0xFF4ADE80).withValues(alpha: 0.9)
-            : const Color(0xFF2EAA55).withValues(alpha: 0.16)
+            : AppColors.success.withValues(alpha: 0.16)
         ..strokeWidth = highlighted && selectedNode != null ? 2.6 : 1.8
         ..style = PaintingStyle.stroke;
       canvas.drawLine(center, nodePos, linePaint);
@@ -303,7 +304,7 @@ class RelationshipGraphPainter extends CustomPainter {
           canvas.drawCircle(
             pos,
             radius,
-            Paint()..color = const Color(0xFF1E6B38).withValues(alpha: opacity),
+            Paint()..color = AppColors.successDark.withValues(alpha: opacity),
           );
           canvas.drawCircle(
             pos,
@@ -320,7 +321,7 @@ class RelationshipGraphPainter extends CustomPainter {
           canvas.drawCircle(
             pos,
             radius,
-            Paint()..color = const Color(0xFF2EAA55).withValues(alpha: opacity),
+            Paint()..color = AppColors.success.withValues(alpha: opacity),
           );
           canvas.drawCircle(
             pos,
@@ -361,7 +362,7 @@ class RelationshipGraphPainter extends CustomPainter {
     );
 
     final bodyPaint = Paint()
-      ..color = const Color(0xFF2EAA55).withValues(alpha: opacity);
+      ..color = AppColors.success.withValues(alpha: opacity);
     final bodyPath = Path()
       ..moveTo(center.dx - radius * 0.56, center.dy + radius * 0.62)
       ..quadraticBezierTo(
@@ -413,7 +414,7 @@ class RelationshipGraphPainter extends CustomPainter {
     canvas.drawCircle(
       Offset(center.dx, center.dy - radius * 0.16),
       radius * 0.16,
-      Paint()..color = const Color(0xFF1E6B38).withValues(alpha: opacity),
+      Paint()..color = AppColors.successDark.withValues(alpha: opacity),
     );
   }
 

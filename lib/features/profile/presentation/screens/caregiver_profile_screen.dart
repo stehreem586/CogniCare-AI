@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../core/widgets/email_verification_banner.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../services/auth_state_service.dart';
-import '../../../authentication/data/repositories/auth_repository_impl.dart';
 import '../../../../core/utils/snackbar_utils.dart';
 import '../../data/datasources/profile_photo_service.dart';
 import '../../data/models/user_profile.dart';
@@ -69,53 +70,23 @@ class _CaregiverProfileScreenState extends State<CaregiverProfileScreen> {
     }
   }
 
-  Future<void> _handleLogout() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirm Logout'),
-        content: const Text('Are you sure you want to log out of CogniCare AI?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      await AuthRepositoryImpl().signOut();
-      AuthStateService.instance.setCurrentUser(null);
-      if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Caregiver Profile'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout_rounded, color: Colors.red),
-            tooltip: 'Logout',
-            onPressed: _handleLogout,
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'My profile',
+      showBack: false,
+      navTab: AppNavTab.profile,
+      padding: EdgeInsets.zero,
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.logout_rounded, color: AppColors.error),
+          tooltip: 'Log out',
+          onPressed: () => AppNavigator.confirmSignOut(context),
+        ),
+      ],
       body: _isLoading
           ? const AppLoader(message: 'Loading profile...')
-          : AppBackdrop(
-              child: SafeArea(
-                child: SingleChildScrollView(
+          : SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
                   child: Column(
@@ -151,58 +122,19 @@ class _CaregiverProfileScreenState extends State<CaregiverProfileScreen> {
                         title: 'Edit Personal Details',
                         subtitle: 'Update name and phone number',
                         onTap: () async {
-                          await Navigator.pushNamed(
+                          await AppNavigator.push(
                             context,
                             AppRoutes.editPatientProfile,
-                            arguments: _profile,
                           );
                           _loadProfile();
                         },
                       ),
-                      ProfileMenuItemCard(
-                        icon: Icons.dashboard_outlined,
-                        title: 'Caregiver Dashboard',
-                        subtitle: 'Manage linked patients and health status',
-                        onTap: () {
-                          if (Navigator.canPop(context)) {
-                            Navigator.pop(context);
-                          } else {
-                            Navigator.pushReplacementNamed(
-                              context,
-                              AppRoutes.caregiverDashboard,
-                            );
-                          }
-                        },
-                      ),
                       const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: OutlinedButton.icon(
-                          onPressed: _handleLogout,
-                          icon: const Icon(Icons.logout, color: Colors.red),
-                          label: const Text(
-                            'Logout',
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.red),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(26),
-                            ),
-                          ),
-                        ),
-                      ),
+                      const AppLogoutButton(),
                       const SizedBox(height: 24),
                     ],
                   ),
                 ),
-              ),
-            ),
     );
   }
 }

@@ -1,9 +1,13 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import '../../../../app/routes.dart';
+import '../widgets/life_story_bottom_bar.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/constants/app_tokens.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
-import '../../../caregiver/data/repositories/caregiver_repository_impl.dart';
+import '../../data/patient_scope.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/models/relationship_node_model.dart';
 import '../../data/datasources/relationship_graph_service.dart';
@@ -46,7 +50,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
 
   RelationshipNode? _selectedNode;
   String _patientName = 'Rahim Khan';
-  String _patientId = 'patient_rahim_khan';
+  String _patientId = '';
 
   bool get _isPatientView =>
       widget.readOnly ||
@@ -57,14 +61,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null && widget.patientId!.trim().isNotEmpty) {
-      _patientId = widget.patientId!;
-    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
-      _patientId =
-          AuthStateService.instance.currentUserProfile?.uid ??
-          AuthStateService.instance.currentFirebaseUser?.uid ??
-          '';
-    }
+    _patientId = PatientScope.resolve(widget.patientId) ?? '';
     if (widget.patientName != null && widget.patientName!.trim().isNotEmpty) {
       _patientName = widget.patientName!;
     } else if (_isPatientView && Firebase.apps.isNotEmpty) {
@@ -95,22 +92,6 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   }
 
   Future<void> _loadMemories() async {
-    if (Firebase.apps.isNotEmpty &&
-        !_isPatientView &&
-        (widget.patientId == null || widget.patientId!.trim().isEmpty)) {
-      try {
-        final firebaseUser = AuthStateService.instance.currentFirebaseUser;
-        if (firebaseUser != null) {
-          final patients = await CaregiverRepositoryImpl()
-              .getLinkedPatientProfiles(caregiverId: firebaseUser.uid);
-          if (patients.isNotEmpty) {
-            _patientId = patients.first.uid;
-            _patientName = patients.first.name;
-          }
-        }
-      } catch (_) {}
-    }
-
     final list = _patientId.isEmpty
         ? const <MemoryModel>[]
         : await _memoryRepository.getMemories(patientId: _patientId);
@@ -213,7 +194,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                 content: Text(
                   'Linked "$name" ($relation) to relationship map!',
                 ),
-                backgroundColor: const Color(0xFF2EAA55),
+                backgroundColor: AppColors.success,
               ),
             );
           },
@@ -249,7 +230,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -276,7 +257,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                               '${linkedMemories.length} associated memories found',
                               style: const TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF64748B),
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ],
@@ -296,30 +277,30 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                                 const Icon(
                                   Icons.photo_library_outlined,
                                   size: 44,
-                                  color: Colors.grey,
+                                  color: AppColors.textMuted,
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
                                   'No direct memories recorded for ${node.name} yet.',
                                   style: const TextStyle(
-                                    color: Color(0xFF64748B),
+                                    color: AppColors.textMuted,
                                   ),
                                 ),
                                 const SizedBox(height: 14),
                                 ElevatedButton.icon(
                                   onPressed: () {
                                     Navigator.pop(ctx);
-                                    if (!_isPatientView)
-                                      Navigator.pushNamed(
+                                    if (!_isPatientView) {
+                                      AppNavigator.toMemoryForm(
                                         context,
-                                        AppRoutes.newMemory,
-                                        arguments: {'patientId': _patientId},
+                                        patientId: _patientId,
                                       );
+                                    }
                                   },
                                   icon: const Icon(Icons.add_rounded),
                                   label: const Text('Add Memory'),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2EAA55),
+                                    backgroundColor: AppColors.success,
                                     foregroundColor: Colors.white,
                                   ),
                                 ),
@@ -346,10 +327,10 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                                 },
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
+                                    color: AppColors.surfaceMuted,
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
+                                      color: AppColors.border,
                                     ),
                                   ),
                                   clipBehavior: Clip.antiAlias,
@@ -395,7 +376,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                                               ].join(' • '),
                                               style: const TextStyle(
                                                 fontSize: 13,
-                                                color: Color(0xFF64748B),
+                                                color: AppColors.textMuted,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                             ),
@@ -421,22 +402,34 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF062447),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF041833), Color(0xFF062447), Color(0xFF0B3566)],
-          ),
-        ),
+      backgroundColor: AppColors.bgGradientTop,
+      body: AppBackdrop(
         child: SafeArea(
-          bottom: false,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Top Header Area matching media_1795108410560_43b2d695.jpg
               _buildTopHeader(),
+              // The graph sits on a dark card, where its labels read best.
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  child: ClipRRect(
+                    borderRadius: AppRadius.lgAll,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xFF041833),
+                            Color(0xFF062447),
+                            AppColors.titleNavy,
+                          ],
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
 
               // 2. Center Graph Visualization
               Expanded(
@@ -488,6 +481,18 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                 _buildBottomCard(_selectedNode!)
               else if (_nodes.isNotEmpty)
                 _buildOverviewFooter(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              LifeStoryBottomBar(
+                currentIndex: 3,
+                readOnly: _isPatientView,
+                patientId: _patientId,
+                patientName: widget.patientName,
+              ),
             ],
           ),
         ),
@@ -496,93 +501,16 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
   }
 
   Widget _buildTopHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Back button to easily return to Life Story Hub
-          GestureDetector(
-            onTap: () {
-              Navigator.of(context).pushReplacementNamed(
-                AppRoutes.lifeStoryHub,
-                arguments: {
-                  'patientId': _patientId,
-                  'patientName': _patientName,
-                  'readOnly': _isPatientView,
-                },
-              );
-            },
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              width: 38,
-              height: 38,
-              margin: const EdgeInsets.only(right: 12, top: 2),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
+    return AppPageHeader(
+      title: 'Relationship map',
+      subtitle: 'Tap a person or place',
+      actions: [
+        if (_selectedNode != null && _nodes.isNotEmpty)
+          TextButton(
+            onPressed: () => setState(() => _selectedNode = null),
+            child: const Text('Show all'),
           ),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text(
-                  'Relationship map',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Tap a node to explore connections',
-                  style: TextStyle(
-                    color: Color(0xFFBFDBFE),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_selectedNode != null && _nodes.isNotEmpty)
-            GestureDetector(
-              onTap: () => setState(() => _selectedNode = null),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: const Text(
-                  'Show all',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -638,7 +566,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                           subtitle,
                           style: const TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF64748B),
+                            color: AppColors.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -648,7 +576,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                   ElevatedButton(
                     onPressed: () => _showLinkedMemories(node),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0066BD),
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -681,7 +609,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textMuted,
                         ),
                       ),
                       for (final other in connected) ...[
@@ -747,7 +675,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
                 'Showing all ${_nodes.length} connections for $_patientName. Tap any node to focus.',
                 style: const TextStyle(
                   fontSize: 13,
-                  color: Color(0xFF475569),
+                  color: AppColors.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -766,9 +694,9 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
       children: [
         Row(
           children: [
-            _buildLegendDot(const Color(0xFF2563EB), 'People'),
+            _buildLegendDot(AppColors.info, 'People'),
             const SizedBox(width: 14),
-            _buildLegendDot(const Color(0xFF1E6B38), 'Places'),
+            _buildLegendDot(AppColors.successDark, 'Places'),
             const SizedBox(width: 14),
             _buildLegendDot(const Color(0xFF58C97A), 'Events'),
           ],
@@ -782,14 +710,14 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
               children: const [
                 Icon(
                   Icons.add_rounded,
-                  color: Color(0xFF0066BD),
+                  color: AppColors.primary,
                   size: 19,
                 ),
                 SizedBox(width: 2),
                 Text(
                   'Link',
                   style: TextStyle(
-                    color: Color(0xFF0066BD),
+                    color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
                   ),
@@ -814,7 +742,7 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
         Text(
           label,
           style: const TextStyle(
-            color: Color(0xFF64748B),
+            color: AppColors.textMuted,
             fontSize: 12.5,
             fontWeight: FontWeight.w500,
           ),
@@ -829,14 +757,14 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
+          color: AppColors.surfaceSubtle,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF2EAA55), width: 2.2),
+          border: Border.all(color: AppColors.success, width: 2.2),
         ),
         child: Center(
           child: Icon(
             Icons.person_rounded,
-            color: const Color(0xFF2EAA55),
+            color: AppColors.success,
             size: size * 0.58,
           ),
         ),
@@ -846,14 +774,14 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: const Color(0xFFE8F5E9),
+          color: AppColors.successLight,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF1E6B38), width: 2.2),
+          border: Border.all(color: AppColors.successDark, width: 2.2),
         ),
         child: Center(
           child: Icon(
             Icons.location_on_rounded,
-            color: const Color(0xFF1E6B38),
+            color: AppColors.successDark,
             size: size * 0.58,
           ),
         ),
@@ -863,14 +791,14 @@ class _RelationshipMapScreenState extends State<RelationshipMapScreen> {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: const Color(0xFFF0FDF4),
+          color: AppColors.cardMint,
           shape: BoxShape.circle,
           border: Border.all(color: const Color(0xFF58C97A), width: 2.2),
         ),
         child: Center(
           child: Icon(
             Icons.celebration_rounded,
-            color: const Color(0xFF2EAA55),
+            color: AppColors.success,
             size: size * 0.58,
           ),
         ),

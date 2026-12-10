@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/models/memory_model.dart';
 import 'memory_detail_actions.dart';
 import 'memory_illustration.dart';
@@ -54,13 +55,13 @@ class TimelineItemCard extends StatelessWidget {
   Color _getEraColor(String era) {
     switch (era.toLowerCase()) {
       case 'childhood':
-        return const Color(0xFF2EAA55);
+        return AppColors.success;
       case 'adulthood':
-        return const Color(0xFF0066BD);
+        return AppColors.primary;
       case 'recent':
         return const Color(0xFFE56A54);
       default:
-        return const Color(0xFF2EAA55);
+        return AppColors.success;
     }
   }
 
@@ -70,25 +71,25 @@ class TimelineItemCard extends StatelessWidget {
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF48BB78), Color(0xFF2EAA55)],
+          colors: [Color(0xFF48BB78), AppColors.success],
         );
       case 'adulthood':
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1E88E5), Color(0xFF0066BD)],
+          colors: [Color(0xFF1E88E5), AppColors.primary],
         );
       case 'recent':
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFF9800), Color(0xFFE65100)],
+          colors: [AppColors.accentAmber, Color(0xFFE65100)],
         );
       default:
         return const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF48BB78), Color(0xFF2EAA55)],
+          colors: [Color(0xFF48BB78), AppColors.success],
         );
     }
   }
@@ -200,7 +201,7 @@ class TimelineItemCard extends StatelessWidget {
                                   colors: [
                                     Colors.transparent,
                                     Color(0x20000000),
-                                    Color(0xCC000000),
+                                    AppColors.scrim,
                                   ],
                                   stops: [0.3, 0.65, 1.0],
                                 ),

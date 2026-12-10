@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../constants/app_colors.dart';
+import '../constants/app_tokens.dart';
+
 class SnackbarUtils {
   SnackbarUtils._();
 
@@ -19,9 +22,9 @@ class SnackbarUtils {
             ),
           ],
         ),
-        backgroundColor: Colors.red.shade700,
+        backgroundColor: AppColors.errorDark,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
         duration: const Duration(seconds: 4),
       ),
     );
@@ -43,9 +46,9 @@ class SnackbarUtils {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF1DB978),
+        backgroundColor: AppColors.brandTeal,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -59,9 +62,9 @@ class SnackbarUtils {
           message,
           style: const TextStyle(color: Colors.white, fontSize: 14),
         ),
-        backgroundColor: const Color(0xFF0066BD),
+        backgroundColor: AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
         duration: const Duration(seconds: 3),
       ),
     );

@@ -1,7 +1,10 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
+import '../../data/patient_scope.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
@@ -36,7 +39,7 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
 
   String _selectedFilter = 'All'; // 'All', 'People', 'Places', 'Events'
   String _searchQuery = '';
-  String _patientId = 'patient_rahim_khan';
+  String _patientId = '';
 
   bool get _isPatientView =>
       widget.readOnly ||
@@ -58,17 +61,10 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
   }
 
   Future<void> _loadMemories() async {
-    final targetPatientId =
-        widget.patientId ??
-        (Firebase.apps.isNotEmpty
-            ? AuthStateService.instance.currentUserProfile?.uid
-            : null) ??
-        'patient_rahim_khan';
-    _patientId = targetPatientId;
-
-    final list = await _memoryRepository.getMemories(
-      patientId: targetPatientId,
-    );
+    _patientId = PatientScope.resolve(widget.patientId) ?? '';
+    final list = _patientId.isEmpty
+        ? const <MemoryModel>[]
+        : await _memoryRepository.getMemories(patientId: _patientId);
     if (mounted) {
       setState(() {
         _allMemories = list;
@@ -149,7 +145,7 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -233,8 +229,8 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                       runSpacing: 8,
                       children: memory.taggedPeople.map((person) {
                         return Chip(
-                          backgroundColor: const Color(0xFFEFF6FF),
-                          side: const BorderSide(color: Color(0xFFBFDBFE)),
+                          backgroundColor: AppColors.surfaceBlue,
+                          side: const BorderSide(color: AppColors.primarySoft),
                           avatar: CircleAvatar(
                             backgroundColor: AppColors.primary,
                             child: Text(
@@ -315,233 +311,213 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
     final MemoryModel? onThisDayMemory = _pickFeaturedMemory();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bgGradientTop,
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: SafeArea(
+          ? const AppLoadingView()
+          : AppBackdrop(
+              child: Column(
+                children: [
+                  const SafeArea(
                     bottom: false,
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 1. Top Header Row: "Memory library" + Filter icon
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Memory library',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.titleNavy,
-                                  letterSpacing: -0.4,
+                    child: AppPageHeader(title: 'Memory library'),
+                  ),
+                  Expanded(
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 2. Search Bar
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: AppColors.border,
+                                  width: 1.0,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.03),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.tune_rounded,
-                                    color: Colors.white,
-                                    size: 20,
+                              child: TextField(
+                                controller: _searchController,
+                                onChanged: _onSearchChanged,
+                                decoration: InputDecoration(
+                                  hintText: 'Search people, places, events',
+                                  hintStyle: const TextStyle(
+                                    fontSize: 14.5,
+                                    color: AppColors.textDisabled,
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.search_rounded,
+                                    color: AppColors.textMuted,
+                                    size: 22,
+                                  ),
+                                  suffixIcon: _searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(
+                                            Icons.clear_rounded,
+                                            size: 18,
+                                          ),
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            _onSearchChanged('');
+                                          },
+                                        )
+                                      : null,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 14,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          // 2. Search Bar
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                                width: 1.0,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.03),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
                             ),
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: _onSearchChanged,
-                              decoration: InputDecoration(
-                                hintText: 'Search people, places, events',
-                                hintStyle: const TextStyle(
-                                  fontSize: 14.5,
-                                  color: Color(0xFF94A3B8),
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  color: Color(0xFF64748B),
-                                  size: 22,
-                                ),
-                                suffixIcon: _searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(
-                                          Icons.clear_rounded,
-                                          size: 18,
-                                        ),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          _onSearchChanged('');
-                                        },
-                                      )
-                                    : null,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
+
+                            const SizedBox(height: 14),
+
+                            // 3. Filter Pills Row
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              child: Row(
+                                children: [
+                                  _buildFilterPill(
+                                    'All',
+                                    'All ${_allMemories.length}',
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _buildFilterPill('People', 'People'),
+                                  const SizedBox(width: 8),
+                                  _buildFilterPill('Places', 'Places'),
+                                  const SizedBox(width: 8),
+                                  _buildFilterPill('Events', 'Events'),
+                                ],
                               ),
                             ),
-                          ),
 
-                          const SizedBox(height: 14),
-
-                          // 3. Filter Pills Row
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            child: Row(
-                              children: [
-                                _buildFilterPill(
-                                  'All',
-                                  'All ${_allMemories.length}',
-                                ),
-                                const SizedBox(width: 8),
-                                _buildFilterPill('People', 'People'),
-                                const SizedBox(width: 8),
-                                _buildFilterPill('Places', 'Places'),
-                                const SizedBox(width: 8),
-                                _buildFilterPill('Events', 'Events'),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(height: 18),
-
-                          // 4. "On this day • 2009" Highlight Card
-                          if (_searchQuery.isEmpty && onThisDayMemory != null) ...[
-                            _buildOnThisDayCard(onThisDayMemory),
                             const SizedBox(height: 18),
-                          ],
 
-                          // 5. 2-Column Grid of Memories
-                          _filteredMemories.isEmpty
-                              ? const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 40),
-                                  child: Center(
-                                    child: Text(
-                                      'No memories found matching your search.',
-                                      style: TextStyle(
-                                        color: Color(0xFF64748B),
+                            // 4. "On this day • 2009" Highlight Card
+                            if (_searchQuery.isEmpty &&
+                                onThisDayMemory != null) ...[
+                              _buildOnThisDayCard(onThisDayMemory),
+                              const SizedBox(height: 18),
+                            ],
+
+                            // 5. 2-Column Grid of Memories
+                            _filteredMemories.isEmpty
+                                ? const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 40),
+                                    child: Center(
+                                      child: Text(
+                                        'No memories found matching your search.',
+                                        style: TextStyle(
+                                          color: AppColors.textMuted,
+                                        ),
                                       ),
                                     ),
+                                  )
+                                : GridView.builder(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 2,
+                                          crossAxisSpacing: 14,
+                                          mainAxisSpacing: 14,
+                                          childAspectRatio: 0.95,
+                                        ),
+                                    itemCount: _filteredMemories.length,
+                                    itemBuilder: (context, index) {
+                                      final memory = _filteredMemories[index];
+                                      return MemoryCard(
+                                        memory: memory,
+                                        onTap: () => _showMemoryDetail(memory),
+                                        onEdit: _isPatientView
+                                            ? null
+                                            : () =>
+                                                  MemoryDetailActions.editMemory(
+                                                    context,
+                                                    memory: memory,
+                                                    patientId: _patientId,
+                                                    memoryRepository:
+                                                        _memoryRepository,
+                                                    onEdited: (updated) {
+                                                      setState(() {
+                                                        final idx = _allMemories
+                                                            .indexWhere(
+                                                              (m) =>
+                                                                  m.id ==
+                                                                  updated.id,
+                                                            );
+                                                        if (idx >= 0) {
+                                                          _allMemories[idx] =
+                                                              updated;
+                                                        }
+                                                        _applyFilters();
+                                                      });
+                                                    },
+                                                  ),
+                                        onDelete: _isPatientView
+                                            ? null
+                                            : () =>
+                                                  MemoryDetailActions.deleteMemory(
+                                                    context,
+                                                    memory: memory,
+                                                    patientId: _patientId,
+                                                    memoryRepository:
+                                                        _memoryRepository,
+                                                    onDeleted: () {
+                                                      setState(() {
+                                                        _allMemories
+                                                            .removeWhere(
+                                                              (m) =>
+                                                                  m.id ==
+                                                                  memory.id,
+                                                            );
+                                                        _applyFilters();
+                                                      });
+                                                    },
+                                                  ),
+                                      );
+                                    },
                                   ),
-                                )
-                              : GridView.builder(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
-                                        crossAxisSpacing: 14,
-                                        mainAxisSpacing: 14,
-                                        childAspectRatio: 0.95,
-                                      ),
-                                  itemCount: _filteredMemories.length,
-                                  itemBuilder: (context, index) {
-                                    final memory = _filteredMemories[index];
-                                    return MemoryCard(
-                                      memory: memory,
-                                      onTap: () => _showMemoryDetail(memory),
-                                      onEdit: _isPatientView
-                                          ? null
-                                          : () => MemoryDetailActions.editMemory(
-                                                context,
-                                                memory: memory,
-                                                patientId: _patientId,
-                                                memoryRepository:
-                                                    _memoryRepository,
-                                                onEdited: (updated) {
-                                                  setState(() {
-                                                    final idx = _allMemories
-                                                        .indexWhere(
-                                                          (m) =>
-                                                              m.id == updated.id,
-                                                        );
-                                                    if (idx >= 0) {
-                                                      _allMemories[idx] =
-                                                          updated;
-                                                    }
-                                                    _applyFilters();
-                                                  });
-                                                },
-                                              ),
-                                      onDelete: _isPatientView
-                                          ? null
-                                          : () => MemoryDetailActions.deleteMemory(
-                                                context,
-                                                memory: memory,
-                                                patientId: _patientId,
-                                                memoryRepository:
-                                                    _memoryRepository,
-                                                onDeleted: () {
-                                                  setState(() {
-                                                    _allMemories.removeWhere(
-                                                      (m) => m.id == memory.id,
-                                                    );
-                                                    _applyFilters();
-                                                  });
-                                                },
-                                              ),
-                                    );
-                                  },
-                                ),
 
-                          const SizedBox(height: 20),
-                        ],
+                            const SizedBox(height: 20),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
 
-                // Docked Bottom Bar with Library (Index 1) active
-                LifeStoryBottomBar(
-                  currentIndex: 1,
-                  onTap: (index) {},
-                  readOnly:
-                      widget.readOnly ||
-                      (Firebase.apps.isNotEmpty &&
-                          AuthStateService.instance.currentUserProfile?.role ==
-                              'patient'),
-                  patientId: widget.patientId,
-                ),
-              ],
+                  // Docked Bottom Bar with Library (Index 1) active
+                  LifeStoryBottomBar(
+                    currentIndex: 1,
+                    onTap: (index) {},
+                    readOnly:
+                        widget.readOnly ||
+                        (Firebase.apps.isNotEmpty &&
+                            AuthStateService
+                                    .instance
+                                    .currentUserProfile
+                                    ?.role ==
+                                'patient'),
+                    patientId: widget.patientId,
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -558,7 +534,7 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
           color: isSelected ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+            color: isSelected ? AppColors.primary : AppColors.border,
             width: 1.0,
           ),
           boxShadow: isSelected
@@ -593,12 +569,12 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF0F5A9E), Color(0xFF0B467E)],
+            colors: [AppColors.primaryDark, AppColors.splashButtonBottom],
           ),
           borderRadius: BorderRadius.circular(22),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0F5A9E).withValues(alpha: 0.35),
+              color: AppColors.primaryDark.withValues(alpha: 0.35),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -613,8 +589,9 @@ class _MemoryLibraryScreenState extends State<MemoryLibraryScreen> {
                 width: 72,
                 height: 72,
                 child: MemoryIllustration(
-                  illustrationKey: memory.illustrationKey ?? 'murree_picnic',
                   localImagePath: memory.localImagePath,
+                  photoBase64: memory.photoBase64,
+                  photoUrl: memory.photoUrl,
                   fit: BoxFit.cover,
                 ),
               ),

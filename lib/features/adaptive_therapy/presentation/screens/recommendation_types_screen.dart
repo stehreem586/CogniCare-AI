@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 import '../../data/mock_therapy_data.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 
 class RecommendationTypesScreen extends StatelessWidget {
@@ -23,40 +23,15 @@ class RecommendationTypesScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const TherapyBackHeader(title: ''),
+            const TherapyBackHeader(title: 'All activities'),
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'Adaptive Therapy\n',
-                          style: TextStyle(
-                            color: TherapyColors.primary,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
-                          ),
-                        ),
-                        TextSpan(
-                          text: 'Recommendations',
-                          style: TextStyle(
-                            color: TherapyColors.navy,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   const Text(
                     'Choose what you would like to focus on today.',
-                    style: TextStyle(color: TherapyColors.body, fontSize: 14.5),
+                    style: TextStyle(color: AppColors.textBody, fontSize: 14.5),
                   ),
                 ],
               ),
@@ -66,7 +41,7 @@ class RecommendationTypesScreen extends StatelessWidget {
                   ? const Center(
                       child: Text(
                         'No recommendations are available yet.',
-                        style: TextStyle(color: TherapyColors.body),
+                        style: TextStyle(color: AppColors.textBody),
                       ),
                     )
                   : ListView.separated(
@@ -88,7 +63,7 @@ class RecommendationTypesScreen extends StatelessWidget {
                                     Text(
                                       item.title,
                                       style: const TextStyle(
-                                        color: TherapyColors.navy,
+                                        color: AppColors.titleNavy,
                                         fontSize: 16,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -96,12 +71,12 @@ class RecommendationTypesScreen extends StatelessWidget {
                                     const SizedBox(height: 3),
                                     Text(
                                       item.subtitle,
-                                      style: const TextStyle(color: TherapyColors.body, fontSize: 13),
+                                      style: const TextStyle(color: AppColors.textBody, fontSize: 13),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.chevron_right_rounded, color: TherapyColors.muted),
+                              const Icon(Icons.chevron_right_rounded, color: AppColors.textSubtle),
                             ],
                           ),
                         );

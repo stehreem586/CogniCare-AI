@@ -84,7 +84,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to pick image: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -111,7 +111,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                      color: AppColors.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -130,7 +130,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFEFF6FF),
+                      color: AppColors.surfaceBlue,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -154,7 +154,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFEFF6FF),
+                      color: AppColors.surfaceBlue,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -179,19 +179,19 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: const BoxDecoration(
-                        color: Color(0xFFFEE2E2),
+                        color: AppColors.errorLight,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.delete_outline_rounded,
-                        color: Colors.red,
+                        color: AppColors.error,
                       ),
                     ),
                     title: const Text(
                       'Remove Photo',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: Colors.red,
+                        color: AppColors.error,
                       ),
                     ),
                     onTap: () {
@@ -227,7 +227,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
                     end: Alignment.bottomRight,
                     colors: [
                       Color(0xFF7CE2BE),
-                      Color(0xFF0066BD),
+                      AppColors.primary,
                     ],
                   ),
                   shape: BoxShape.circle,
@@ -323,7 +323,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFE6F7F0),
+            color: AppColors.successLight,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -341,7 +341,7 @@ class _ProfileAvatarWidgetState extends State<ProfileAvatarWidget> {
 
   Widget _buildDefaultAvatar() {
     return Container(
-      color: const Color(0xFFEFF6FF),
+      color: AppColors.surfaceBlue,
       child: Center(
         child: Text(
           widget.name.trim().isNotEmpty ? widget.name.trim()[0].toUpperCase() : 'U',

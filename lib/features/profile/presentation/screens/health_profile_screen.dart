@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -49,8 +49,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_targetUid.isEmpty) {
-      final routeArg = ModalRoute.of(context)?.settings.arguments as String?;
-      _targetUid = routeArg ?? widget.patientId ?? AuthStateService.instance.currentFirebaseUser?.uid ?? '';
+      // The router passes the patient (own uid for a patient, the linked
+      // patient for a caregiver); a caregiver never edits a guessed patient.
+      _targetUid = widget.patientId ?? AuthStateService.instance.currentFirebaseUser?.uid ?? '';
       _loadHealthProfile();
     }
   }
@@ -129,12 +130,10 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Health Information'),
-      ),
-      body: AppBackdrop(child: _isLoading
+    return AppScaffold(
+      title: 'Health information',
+      padding: EdgeInsets.zero,
+      body: _isLoading
           ? const AppLoader(message: 'Loading health profile...')
           : SafeArea(
               child: SingleChildScrollView(
@@ -145,15 +144,6 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Health Profile',
-                        style: TextStyle(
-                          color: AppColors.titleNavy,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
                       const Text(
                         'Manage dementia stage, medical history, and care notes. CogniCare AI is designed for mild dementia and does not provide medical diagnosis.',
                         style: TextStyle(
@@ -221,7 +211,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                   ),
                 ),
               ),
-            )),
+            ),
     );
   }
 }

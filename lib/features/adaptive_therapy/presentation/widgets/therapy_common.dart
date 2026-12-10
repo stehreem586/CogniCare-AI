@@ -1,26 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/constants/app_tokens.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/mock_therapy_data.dart';
-import '../theme/therapy_colors.dart';
-
-class TherapyNavigationScope extends InheritedWidget {
-  const TherapyNavigationScope({
-    super.key,
-    required this.currentIndex,
-    required this.onTap,
-    required super.child,
-  });
-
-  final int currentIndex;
-  final ValueChanged<int> onTap;
-
-  static TherapyNavigationScope? maybeOf(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<TherapyNavigationScope>();
-  }
-
-  @override
-  bool updateShouldNotify(TherapyNavigationScope oldWidget) =>
-      currentIndex != oldWidget.currentIndex || onTap != oldWidget.onTap;
-}
 
 class TherapyPage extends StatelessWidget {
   const TherapyPage({super.key, required this.child, this.bottomNavigationBar});
@@ -30,11 +13,20 @@ class TherapyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Same frame as every other screen (AppScaffold): sky backdrop and
+    // content limited to a readable width on tablets and the web.
     return Scaffold(
-      backgroundColor: TherapyColors.bgTop,
-      body: Container(
-        decoration: const BoxDecoration(gradient: TherapyGradients.page),
-        child: child,
+      backgroundColor: AppColors.bgGradientTop,
+      body: AppBackdrop(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: child,
+          ),
+        ),
       ),
       bottomNavigationBar: bottomNavigationBar,
     );
@@ -49,30 +41,9 @@ class TherapyBackHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: onBack ?? () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-            color: TherapyColors.navy,
-          ),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TherapyColors.navy,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 44),
-        ],
-      ),
-    );
+    // The shared header: round back button (pop, or home after a reload)
+    // and navy title.
+    return AppPageHeader(title: title, onBack: onBack);
   }
 }
 
@@ -95,11 +66,11 @@ class TherapyPrimaryButton extends StatelessWidget {
       height: 52,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: TherapyGradients.primaryButton,
+          gradient: AppColors.splashButtonGradient,
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: TherapyColors.primary.withValues(alpha: 0.28),
+              color: AppColors.primary.withValues(alpha: 0.28),
               blurRadius: 12,
               offset: const Offset(0, 6),
             ),
@@ -155,10 +126,10 @@ class TherapyOutlineButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: TherapyColors.primaryDark,
-          side: const BorderSide(color: Color(0xFFB7D7EE)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+          foregroundColor: AppColors.primaryDark,
+          side: const BorderSide(color: AppColors.borderBlue),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.pillAll,
           ),
         ),
         child: Text(
@@ -191,12 +162,13 @@ class TherapyCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.borderSoft, width: 1.2),
+        boxShadow: const [
           BoxShadow(
-            color: const Color(0xFF1A4A7A).withValues(alpha: 0.06),
+            color: AppColors.shadowSoft,
             blurRadius: 16,
-            offset: const Offset(0, 6),
+            offset: Offset(0, 6),
           ),
         ],
       ),
@@ -217,28 +189,28 @@ class TherapyIconBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = switch (kind) {
       TherapyIconKind.leaf => (
-        TherapyColors.cardMint,
-        const Color(0xFF2EC4A0),
+        AppColors.cardMint,
+        AppColors.accentTeal,
         Icons.spa_rounded,
       ),
       TherapyIconKind.games => (
-        TherapyColors.cardBlue,
+        AppColors.cardBlue,
         const Color(0xFF3B9AE1),
         Icons.extension_rounded,
       ),
       TherapyIconKind.mindfulness => (
-        TherapyColors.cardPurple,
-        const Color(0xFF9B6BDB),
+        AppColors.cardPurple,
+        AppColors.accentPurple,
         Icons.self_improvement_rounded,
       ),
       TherapyIconKind.reminiscence => (
-        TherapyColors.cardPink,
-        const Color(0xFFE56B9A),
+        AppColors.cardPink,
+        AppColors.accentPink,
         Icons.menu_book_rounded,
       ),
       TherapyIconKind.routine => (
-        const Color(0xFFEAF4FF),
-        const Color(0xFF5B9DEF),
+        AppColors.infoLight,
+        AppColors.accentSky,
         Icons.calendar_today_rounded,
       ),
     };
@@ -279,7 +251,7 @@ class TherapyBellButton extends StatelessWidget {
             tooltip: 'Notifications',
             icon: const Icon(
               Icons.notifications_none_rounded,
-              color: TherapyColors.navy,
+              color: AppColors.titleNavy,
             ),
           ),
         ),
@@ -290,7 +262,7 @@ class TherapyBellButton extends StatelessWidget {
             width: 9,
             height: 9,
             decoration: const BoxDecoration(
-              color: TherapyColors.teal,
+              color: AppColors.accentTeal,
               shape: BoxShape.circle,
             ),
           ),
@@ -316,7 +288,7 @@ class TherapyBadge extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(
-          color: TherapyColors.navy,
+          color: AppColors.titleNavy,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),

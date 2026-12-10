@@ -2,16 +2,6 @@ import 'models/therapy_models.dart';
 export 'models/therapy_models.dart';
 
 /// Frontend-only mock content for Adaptive Therapy (Module 3).
-class TherapyMocks {
-  TherapyMocks._();
-
-  static const String patientFirstName = 'Ahmed';
-  static const String caregiverName = 'Sara Khan';
-  static const String caregiverRole = 'Caregiver';
-  static const String emotion = 'Calm';
-  static const int confidence = 82;
-}
-
 class WellnessTip {
   const WellnessTip({
     required this.title,
@@ -27,20 +17,6 @@ class WellnessTip {
 }
 
 enum TipIconKind { water, sleep, move }
-
-class CaregiverRecItem {
-  const CaregiverRecItem({
-    required this.title,
-    required this.status,
-    required this.time,
-    required this.iconKind,
-  });
-
-  final String title;
-  final String status;
-  final String time;
-  final TherapyIconKind iconKind;
-}
 
 class MockTherapyCatalog {
   MockTherapyCatalog._();
@@ -58,6 +34,29 @@ class MockTherapyCatalog {
       'Supports better sleep',
     ],
     iconKind: TherapyIconKind.leaf,
+  );
+
+  static const cognitiveGame = TherapyActivity(
+    id: 'cognitive_game',
+    title: 'Memory Match Game',
+    category: 'Cognitive game',
+    durationLabel: '5 min',
+    description:
+        'Match the pairs of cards. It trains short-term memory and attention.',
+    benefits: ['Trains memory', 'Improves attention', 'Fun to play'],
+    iconKind: TherapyIconKind.games,
+  );
+
+  static const reminiscence = TherapyActivity(
+    id: 'reminiscence',
+    title: 'Happy Memory Exercise',
+    category: 'Reminiscence',
+    durationLabel: '4 min',
+    description:
+        'Look at a calm scene for a moment, then answer a few gentle '
+        'questions about it.',
+    benefits: ['Lifts the mood', 'Gentle recall practice', 'Calming'],
+    iconKind: TherapyIconKind.reminiscence,
   );
 
   static const types = [
@@ -113,40 +112,18 @@ class MockTherapyCatalog {
       iconKind: TipIconKind.move,
     ),
   ];
-
-  static const caregiverRecs = [
-    CaregiverRecItem(
-      title: 'Breathing Exercise',
-      status: 'Completed',
-      time: 'Today, 10:30 AM',
-      iconKind: TherapyIconKind.leaf,
-    ),
-    CaregiverRecItem(
-      title: 'Cognitive Puzzle Game',
-      status: 'Completed',
-      time: 'Today, 09:25 AM',
-      iconKind: TherapyIconKind.games,
-    ),
-    CaregiverRecItem(
-      title: 'Mindfulness Activity',
-      status: 'Upcoming',
-      time: 'Today, 04:00 PM',
-      iconKind: TherapyIconKind.mindfulness,
-    ),
-  ];
 }
 
 class TherapyRouteNames {
   TherapyRouteNames._();
 
-  static const String shell = '/';
-  static const String types = '/types';
-  static const String relaxation = '/relaxation';
-  static const String cognitiveGame = '/cognitive-game';
-  static const String memoryExercise = '/memory-exercise';
-  static const String wellness = '/wellness';
-  static const String activityDetail = '/activity-detail';
-  static const String activityComplete = '/activity-complete';
-  static const String profile = '/profile';
-  static const String caregiver = '/caregiver';
+  // Registered in AppRoutes (lib/app/routes.dart); patient-only.
+  static const String shell = '/therapy';
+  static const String types = '/therapy/types';
+  static const String relaxation = '/therapy/relaxation';
+  static const String cognitiveGame = '/therapy/cognitive-game';
+  static const String memoryExercise = '/therapy/memory-exercise';
+  static const String wellness = '/therapy/wellness';
+  static const String activityDetail = '/therapy/activity';
+  static const String activityComplete = '/therapy/complete';
 }

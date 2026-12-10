@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
 import '../../data/models/therapy_models.dart';
-import '../theme/therapy_colors.dart';
-import '../widgets/therapy_common.dart';
 
+/// Start page of the memory check-up (Module 3).
+///
+/// One clear action (start), today's score once there is one, three plain
+/// steps saying what will happen, and a way to past results.
 class AssessmentHomeScreen extends StatelessWidget {
   const AssessmentHomeScreen({
     super.key,
@@ -16,127 +20,195 @@ class AssessmentHomeScreen extends StatelessWidget {
   final VoidCallback onReports;
   final List<AssessmentSessionReport> reports;
 
-  @override
-  Widget build(BuildContext context) {
-    final todayReport = reports.where((report) {
+  AssessmentSessionReport? get _todayReport {
+    final now = DateTime.now();
+    for (final report in reports) {
       final date = report.completedAt?.toLocal();
-      final now = DateTime.now();
-      return date != null &&
+      if (date != null &&
           date.year == now.year &&
           date.month == now.month &&
-          date.day == now.day;
-    }).firstOrNull;
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          date.day == now.day) {
+        return report;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _todayReport;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        AppHeroCard(
+          eyebrow: today == null ? "TODAY'S CHECK-UP" : 'DONE FOR TODAY',
+          title: 'Three short\nmemory games',
+          subtitle: 'About 5 minutes. There are no wrong answers.',
+          buttonLabel: today == null ? 'Start check-up' : 'Do another check-up',
+          onPressed: onStart,
+        ),
+        if (today != null) ...[
+          const SizedBox(height: 16),
+          _TodayScoreCard(score: today.overallScore),
+        ],
+        const SizedBox(height: 26),
+        const AppSectionTitle('How it works'),
+        const SizedBox(height: 12),
+        const AppCard(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 6),
+          child: Column(
+            children: [
+              _Step(
+                number: 1,
+                icon: Icons.visibility_rounded,
+                title: 'Look or listen',
+                text: 'A few words, pictures or numbers appear.',
+              ),
+              _Step(
+                number: 2,
+                icon: Icons.psychology_rounded,
+                title: 'Remember',
+                text: 'Take your time. Nobody is rushing you.',
+              ),
+              _Step(
+                number: 3,
+                icon: Icons.touch_app_rounded,
+                title: 'Tap your answer',
+                text: 'Large buttons. You see your score at the end.',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+        const AppSectionTitle('My results'),
+        const SizedBox(height: 12),
+        AppCard(
+          onTap: onReports,
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.insights_rounded,
+                  color: AppColors.primary,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'My progress',
+                      style: TextStyle(
+                        color: AppColors.titleNavy,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      reports.isEmpty
+                          ? 'Your scores will appear here'
+                          : '${reports.length} check-up${reports.length == 1 ? '' : 's'} completed',
+                      style: const TextStyle(
+                        color: AppColors.textBody,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textMuted,
+                size: 30,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TodayScoreCard extends StatelessWidget {
+  const _TodayScoreCard({required this.score});
+
+  final int score;
+
+  String get _message {
+    if (score >= 80) return 'Excellent work today!';
+    if (score >= 60) return 'Good work today!';
+    if (score >= 40) return 'Well done for practising.';
+    return 'Thank you for trying today.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Row(
         children: [
-          const Text(
-            'Good to see you',
-            style: TextStyle(
-              color: TherapyColors.tealDark,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+          SizedBox(
+            width: 72,
+            height: 72,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: score / 100,
+                    strokeWidth: 8,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: AppColors.primaryLight,
+                    color: AppColors.brandTeal,
+                  ),
+                ),
+                Text(
+                  '$score',
+                  style: const TextStyle(
+                    color: AppColors.titleNavy,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Your cognitive dashboard',
-            style: TextStyle(
-              color: TherapyColors.navy,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            '“Small steps build confidence, memory, and independence.”',
-            style: TextStyle(
-              color: TherapyColors.body,
-              fontSize: 21,
-              height: 1.4,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-          const SizedBox(height: 24),
-          TherapyCard(
-            color: const Color(0xFFEAF4FF),
-            child: const _MemoryWellnessIllustration(),
-          ),
-          const SizedBox(height: 18),
-          TherapyCard(
-            color: const Color(0xFFE7F7F1),
+          const SizedBox(width: 16),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Today\'s progress',
-                  style: TextStyle(
-                    color: TherapyColors.navy,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  "Today's score",
+                  style: TextStyle(color: AppColors.textBody, fontSize: 15),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 2),
                 Text(
-                  todayReport == null
-                      ? 'No assessment completed today yet. Your score will appear here after you finish.'
-                      : 'Today\'s assessment: ${todayReport.overallScore} / 100',
+                  '$score / 100',
                   style: const TextStyle(
-                    color: TherapyColors.body,
-                    fontSize: 20,
-                    height: 1.35,
+                    color: AppColors.titleNavy,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 16),
-                _LargeButton(label: 'Start assessment', onPressed: onStart),
+                const SizedBox(height: 2),
+                Text(
+                  _message,
+                  style: const TextStyle(
+                    color: AppColors.brandTeal,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
-            ),
-          ),
-          if (todayReport != null) ...[
-            const SizedBox(height: 18),
-            TherapyCard(
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 74,
-                    height: 74,
-                    child: CircularProgressIndicator(
-                      value: todayReport.overallScore / 100,
-                      strokeWidth: 9,
-                      backgroundColor: const Color(0xFFEAF2F8),
-                      color: TherapyColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      'Today\'s score\n${todayReport.overallScore} / 100',
-                      style: const TextStyle(
-                        color: TherapyColors.navy,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          OutlinedButton.icon(
-            onPressed: onReports,
-            icon: const Icon(Icons.history_rounded, size: 28),
-            label: const Text(
-              'View assessment history',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(62),
-              foregroundColor: TherapyColors.primary,
-              side: const BorderSide(color: TherapyColors.primary, width: 2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
             ),
           ),
         ],
@@ -145,75 +217,56 @@ class AssessmentHomeScreen extends StatelessWidget {
   }
 }
 
-class _MemoryWellnessIllustration extends StatelessWidget {
-  const _MemoryWellnessIllustration();
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.number,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  final int number;
+  final IconData icon;
+  final String title;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 130,
-      child: Stack(
-        alignment: Alignment.center,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            left: 30,
-            top: 18,
-            child: _softBlob(const Color(0xFFBDEBFF), 76),
-          ),
-          Positioned(
-            right: 28,
-            bottom: 12,
-            child: _softBlob(const Color(0xFFC7F3E2), 82),
-          ),
-          Positioned(
-            left: 92,
-            top: 22,
-            child: _sparkle(const Color(0xFFF0C75E), 12),
-          ),
-          Positioned(
-            right: 100,
-            top: 14,
-            child: _sparkle(const Color(0xFFF0C75E), 9),
-          ),
-          Positioned(
-            left: 132,
-            bottom: 18,
-            child: _sparkle(const Color(0xFF65CDA3), 8),
-          ),
           Container(
-            width: 104,
-            height: 104,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF24B98A), Color(0xFF1684C7)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(34),
-              boxShadow: [
-                BoxShadow(
-                  color: TherapyColors.primary.withValues(alpha: 0.22),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(
+              color: AppColors.successLight,
+              shape: BoxShape.circle,
             ),
-            child: const Stack(
-              alignment: Alignment.center,
+            child: Icon(icon, color: AppColors.brandTeal, size: 24),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Positioned(
-                  top: 12,
-                  right: 14,
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    color: Color(0xFFFFE08A),
-                    size: 18,
+                Text(
+                  '$number. $title',
+                  style: const TextStyle(
+                    color: AppColors.titleNavy,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                Icon(
-                  Icons.psychology_alt_rounded,
-                  color: Colors.white,
-                  size: 58,
+                const SizedBox(height: 2),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    color: AppColors.textBody,
+                    fontSize: 15,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
@@ -222,43 +275,4 @@ class _MemoryWellnessIllustration extends StatelessWidget {
       ),
     );
   }
-
-  static Widget _softBlob(Color color, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.72),
-        shape: BoxShape.circle,
-      ),
-    );
-  }
-
-  static Widget _sparkle(Color color, double size) {
-    return Icon(Icons.star_rounded, color: color, size: size);
-  }
-}
-
-class _LargeButton extends StatelessWidget {
-  const _LargeButton({required this.label, required this.onPressed});
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    height: 64,
-    child: ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: TherapyColors.primary,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
-      ),
-    ),
-  );
 }

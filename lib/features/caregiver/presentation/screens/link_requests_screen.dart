@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_dialogs.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -55,25 +56,13 @@ class _LinkRequestsScreenState extends State<LinkRequestsScreen> {
 
   Future<void> _confirmRemove(CaregiverPatientLink link) async {
     final name = link.caregiverName.isNotEmpty ? link.caregiverName : 'this caregiver';
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove caregiver'),
-        content: Text(
-          '$name will no longer be able to see or edit your information.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final confirm = await AppDialogs.confirm(
+      context,
+      title: 'Remove caregiver',
+      message: '$name will no longer be able to see or edit your information.',
+      confirmLabel: 'Remove',
+      destructive: true,
+      icon: Icons.person_remove_outlined,
     );
     if (confirm == true) {
       await _run(
@@ -86,10 +75,10 @@ class _LinkRequestsScreenState extends State<LinkRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Caregiver Access')),
-      body: AppBackdrop(child: _patientId.isEmpty
+    return AppScaffold(
+      title: 'Caregiver access',
+      padding: EdgeInsets.zero,
+      body: _patientId.isEmpty
           ? const AppErrorWidget(message: 'Please sign in again.')
           : StreamBuilder<List<LinkRequest>>(
               stream: _repository.streamPendingRequests(patientId: _patientId),
@@ -154,7 +143,7 @@ class _LinkRequestsScreenState extends State<LinkRequestsScreen> {
                   },
                 );
               },
-            )),
+            ),
     );
   }
 
@@ -222,7 +211,7 @@ class _LinkRequestsScreenState extends State<LinkRequestsScreen> {
         title: Text(l.caregiverName.isNotEmpty ? l.caregiverName : 'Caregiver'),
         subtitle: l.caregiverEmail.isNotEmpty ? Text(l.caregiverEmail) : null,
         trailing: IconButton(
-          icon: const Icon(Icons.person_remove_outlined, color: Colors.red),
+          icon: const Icon(Icons.person_remove_outlined, color: AppColors.error),
           tooltip: 'Remove caregiver',
           onPressed: _busyIds.contains(l.id) ? null : () => _confirmRemove(l),
         ),

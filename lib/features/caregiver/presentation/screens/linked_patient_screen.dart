@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../app/routes.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/app_ui_kit.dart';
-import '../../../../services/auth_state_service.dart';
 import '../../../profile/data/models/health_profile.dart';
 import '../../../profile/data/models/user_profile.dart';
-import '../../../adaptive_therapy/presentation/screens/assessment_reports_screen.dart';
-import '../../../adaptive_therapy/presentation/screens/caregiver_therapy_dashboard_screen.dart';
-import '../../../life_story/presentation/screens/recall_progress_screen.dart';
 import '../../data/repositories/caregiver_repository_impl.dart';
 
 class LinkedPatientScreen extends StatefulWidget {
@@ -29,9 +27,7 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_patient == null) {
-      final routeArg =
-          ModalRoute.of(context)?.settings.arguments as UserProfile?;
-      _patient = routeArg ?? widget.patientProfile;
+      _patient = widget.patientProfile;
       if (_patient != null) {
         _loadPatientData();
       } else {
@@ -71,10 +67,10 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
 
   Future<void> _navigateToEditPatientProfile() async {
     if (_patient == null) return;
-    final updated = await Navigator.pushNamed(
+    final updated = await AppNavigator.toPatient<Object?>(
       context,
       AppRoutes.editPatientProfile,
-      arguments: _patient,
+      _patient!,
     );
     if (updated is UserProfile && mounted) {
       setState(() {
@@ -118,56 +114,32 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
     final patient = _patient;
     final stage = _healthProfile?.dementiaStage ?? 'Unspecified';
     final stageSet = stage != 'Unspecified' && stage.isNotEmpty;
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: AppBackdrop(
-        child: SafeArea(
-          child: _isLoading
+    return AppScaffold(
+      title: 'Patient workspace',
+      padding: EdgeInsets.zero,
+      actions: [
+        if (patient != null)
+          IconButton(
+            tooltip: 'Edit patient profile',
+            onPressed: _navigateToEditPatientProfile,
+            style: IconButton.styleFrom(backgroundColor: Colors.white),
+            icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+          ),
+      ],
+      body: _isLoading
               ? const AppLoader(message: 'Loading patient information...')
               : patient == null
-              ? const Center(child: Text('Patient not found.'))
+              ? const Center(
+                  child: AppEmptyState(
+                    icon: Icons.person_off_rounded,
+                    title: 'Patient not found',
+                    message: 'This patient is no longer linked to you.',
+                  ),
+                )
               : ListView(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                   children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white,
-                          ),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: AppColors.titleNavy,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            'Patient workspace',
-                            style: TextStyle(
-                              color: AppColors.titleNavy,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Edit patient profile',
-                          onPressed: _navigateToEditPatientProfile,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white,
-                          ),
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -175,7 +147,7 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                         borderRadius: BorderRadius.circular(28),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x40074393),
+                            color: AppColors.heroShadow,
                             blurRadius: 22,
                             offset: Offset(0, 10),
                           ),
@@ -210,7 +182,7 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                                     Text(
                                       patient.email,
                                       style: const TextStyle(
-                                        color: Color(0xFFD6E8F8),
+                                        color: AppColors.onHeroMuted,
                                         fontSize: 13.5,
                                       ),
                                     ),
@@ -249,11 +221,23 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       title: 'Assessment reports',
                       subtitle: 'Memory check-up scores and trends',
                       gradient: AppGradients.blue,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              AssessmentReportsScreen(patientId: patient.uid),
-                        ),
+                      onTap: () => AppNavigator.toPatient(
+                        context,
+                        AppRoutes.assessmentReports,
+                        patient,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Module 2: mood check-ins, trends and alerts.
+                    AppModuleTile(
+                      icon: Icons.mood_rounded,
+                      title: 'Mood and emotions',
+                      subtitle: 'Mood check-ins, trends and alerts',
+                      gradient: AppGradients.teal,
+                      onTap: () => AppNavigator.toPatient(
+                        context,
+                        AppRoutes.emotionHistory,
+                        patient,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -262,27 +246,10 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       title: 'Well-being and care recommendations',
                       subtitle: 'Therapy plan and progress',
                       gradient: AppGradients.amber,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => CaregiverTherapyDashboardScreen(
-                            patient: patient,
-                            caregiverName:
-                                AuthStateService
-                                    .instance
-                                    .currentFirebaseUser
-                                    ?.displayName ??
-                                'Caregiver',
-                            onViewDetails: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => AssessmentReportsScreen(
-                                    patientId: patient.uid,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                      onTap: () => AppNavigator.toPatient(
+                        context,
+                        AppRoutes.therapyPlan,
+                        patient,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -291,10 +258,10 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       title: 'Life story and memories',
                       subtitle: 'Add photos, timeline and relationships',
                       gradient: AppGradients.teal,
-                      onTap: () => Navigator.pushNamed(
+                      onTap: () => AppNavigator.toPatient(
                         context,
                         AppRoutes.lifeStoryHub,
-                        arguments: patient,
+                        patient,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -303,13 +270,10 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       title: 'Recall progress',
                       subtitle: 'Results of memory activity sessions',
                       gradient: AppGradients.teal,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => RecallProgressScreen(
-                            patientId: patient.uid,
-                            patientName: patient.name,
-                          ),
-                        ),
+                      onTap: () => AppNavigator.toPatient(
+                        context,
+                        AppRoutes.recallProgress,
+                        patient,
                       ),
                     ),
                     const SizedBox(height: 26),
@@ -356,10 +320,10 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       subtitle: 'Stage, history and care notes',
                       gradient: AppGradients.blue,
                       onTap: () async {
-                        await Navigator.pushNamed(
+                        await AppNavigator.toPatient(
                           context,
                           AppRoutes.healthProfile,
-                          arguments: patient.uid,
+                          patient,
                         );
                         await _loadPatientData();
                       },
@@ -371,30 +335,16 @@ class _LinkedPatientScreenState extends State<LinkedPatientScreen> {
                       subtitle: 'People to call in an emergency',
                       gradient: AppGradients.amber,
                       onTap: () async {
-                        await Navigator.pushNamed(
+                        await AppNavigator.toPatient(
                           context,
                           AppRoutes.emergencyContacts,
-                          arguments: patient.uid,
+                          patient,
                         );
                         await _loadPatientData();
                       },
                     ),
-                    const SizedBox(height: 12),
-                    AppModuleTile(
-                      icon: Icons.insights_rounded,
-                      title: 'Emotional well-being',
-                      subtitle: 'Mood check-ins, trends and alerts',
-                      gradient: AppGradients.teal,
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        AppRoutes.emotionHistory,
-                        arguments: patient,
-                      ),
-                    ),
                   ],
                 ),
-        ),
-      ),
     );
   }
 }

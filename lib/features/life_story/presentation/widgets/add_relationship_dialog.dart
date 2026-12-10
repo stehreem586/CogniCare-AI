@@ -74,7 +74,7 @@ class _AddRelationshipDialogState extends State<AddRelationshipDialog> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -96,7 +96,7 @@ class _AddRelationshipDialogState extends State<AddRelationshipDialog> {
 
               const Text(
                 'Connect people, places, and events to the patient\'s memory map',
-                style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
               ),
 
               const SizedBox(height: 18),
@@ -107,13 +107,13 @@ class _AddRelationshipDialogState extends State<AddRelationshipDialog> {
                   _buildTypeOption(
                     'Person',
                     RelationshipNodeType.person,
-                    const Color(0xFF2563EB),
+                    AppColors.info,
                   ),
                   const SizedBox(width: 8),
                   _buildTypeOption(
                     'Place',
                     RelationshipNodeType.place,
-                    const Color(0xFF1E6B38),
+                    AppColors.successDark,
                   ),
                   const SizedBox(width: 8),
                   _buildTypeOption(
@@ -251,10 +251,10 @@ class _AddRelationshipDialogState extends State<AddRelationshipDialog> {
           decoration: BoxDecoration(
             color: isSelected
                 ? activeColor.withValues(alpha: 0.14)
-                : const Color(0xFFF1F5F9),
+                : AppColors.surfaceSubtle,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? activeColor : const Color(0xFFCBD5E1),
+              color: isSelected ? activeColor : AppColors.borderStrong,
               width: isSelected ? 1.8 : 1.0,
             ),
           ),
@@ -262,7 +262,7 @@ class _AddRelationshipDialogState extends State<AddRelationshipDialog> {
             child: Text(
               label,
               style: TextStyle(
-                color: isSelected ? activeColor : const Color(0xFF475569),
+                color: isSelected ? activeColor : AppColors.textSecondary,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 fontSize: 13.5,
               ),

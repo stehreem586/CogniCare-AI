@@ -25,7 +25,7 @@ class HealthInfoCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFE2E8F0),
+          color: AppColors.border,
           width: 1.2,
         ),
         boxShadow: [
@@ -43,7 +43,7 @@ class HealthInfoCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: const BoxDecoration(
-              color: Color(0xFFEFF6FF),
+              color: AppColors.surfaceBlue,
               shape: BoxShape.circle,
             ),
             child: Icon(

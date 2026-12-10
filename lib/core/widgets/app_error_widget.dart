@@ -22,7 +22,7 @@ class AppErrorWidget extends StatelessWidget {
           children: [
             const Icon(
               Icons.error_outline_rounded,
-              color: Colors.red,
+              color: AppColors.error,
               size: 56,
             ),
             const SizedBox(height: 16),

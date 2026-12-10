@@ -1,8 +1,9 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 
 import '../../../../core/constants/app_colors.dart';
-import '../../../../services/auth_state_service.dart';
+import '../../data/patient_scope.dart';
 import '../../data/datasources/recall_session_repository.dart';
 import '../../data/datasources/recall_session_service.dart';
 import '../../data/models/memory_model.dart';
@@ -36,13 +37,8 @@ class RecallSessionScreen extends StatefulWidget {
 class _RecallSessionScreenState extends State<RecallSessionScreen> {
   late final MemoryRepository _repository =
       widget.memoryRepository ?? MemoryRepositoryImpl();
-  late final String _patientId = widget.patientId.trim().isNotEmpty
-      ? widget.patientId.trim()
-      : (Firebase.apps.isNotEmpty
-            ? (AuthStateService.instance.currentUserProfile?.uid ??
-                  AuthStateService.instance.currentFirebaseUser?.uid ??
-                  '')
-            : '');
+  late final String _patientId =
+      PatientScope.resolve(widget.patientId) ?? '';
 
   final List<QuestionOutcome> _outcomes = [];
   List<SessionQuestion> _questions = [];
@@ -159,15 +155,10 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgGradientTop,
-      appBar: AppBar(
-        title: const Text('Memory Activity'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: AppColors.titleNavy,
-      ),
-      body: SafeArea(child: _body()),
+    return AppScaffold(
+      title: 'Memory Activity',
+      padding: EdgeInsets.zero,
+      body: _body(),
     );
   }
 
@@ -212,7 +203,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
           title: 'Who is this?',
           subtitle: 'Recognise the people in your photos',
           icon: Icons.face_rounded,
-          colors: const [Color(0xFF2B9FE0), Color(0xFF0066BD)],
+          colors: const [Color(0xFF2B9FE0), AppColors.primary],
           onTap: () => _start(RecallSessionMode.whoIsThis),
         ),
         const SizedBox(height: 16),
@@ -222,7 +213,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
               ? 'Revisit special places and moments • $_sentPromptCount from caregiver'
               : 'Revisit special places and moments',
           icon: Icons.photo_album_rounded,
-          colors: const [Color(0xFF48BB78), Color(0xFF1DB978)],
+          colors: const [Color(0xFF48BB78), AppColors.brandTeal],
           onTap: () => _start(RecallSessionMode.doYouRemember),
         ),
       ],
@@ -290,7 +281,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
           value: _index / _questions.length,
           minHeight: 10,
           color: AppColors.brandTeal,
-          backgroundColor: const Color(0xFFDDEBF5),
+          backgroundColor: AppColors.borderSoft,
         ),
       ),
     ],
@@ -416,8 +407,8 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: outcome.correct
-                ? const Color(0xFFE7F7F1)
-                : const Color(0xFFFFF6E0),
+                ? AppColors.successLight
+                : AppColors.warningLight,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
@@ -431,7 +422,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
                         : Icons.favorite_rounded,
                     color: outcome.correct
                         ? AppColors.brandTeal
-                        : const Color(0xFFF5A623),
+                        : AppColors.warning,
                     size: 30,
                   ),
                   const SizedBox(width: 10),
@@ -487,7 +478,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
     final color = score >= 70
         ? AppColors.brandTeal
         : score >= 50
-        ? const Color(0xFFF5A623)
+        ? AppColors.warning
         : const Color(0xFFE5645F);
 
     return ListView(
@@ -569,7 +560,7 @@ class _RecallSessionScreenState extends State<RecallSessionScreen> {
                       : Icons.circle_outlined,
                   color: result.outcomes[i].correct
                       ? AppColors.brandTeal
-                      : const Color(0xFFF5A623),
+                      : AppColors.warning,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -747,7 +738,7 @@ class _BigButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.brandTeal,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: const Color(0xFFBFD9CF),
+          disabledBackgroundColor: AppColors.borderStrong,
           disabledForegroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),

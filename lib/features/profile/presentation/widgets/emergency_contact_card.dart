@@ -25,7 +25,7 @@ class EmergencyContactCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFE2E8F0),
+          color: AppColors.border,
           width: 1.2,
         ),
         boxShadow: [
@@ -42,7 +42,7 @@ class EmergencyContactCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: const BoxDecoration(
-              color: Color(0xFFEFF6FF),
+              color: AppColors.surfaceBlue,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -71,7 +71,7 @@ class EmergencyContactCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: AppColors.surfaceBlue,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -112,7 +112,7 @@ class EmergencyContactCard extends StatelessWidget {
             ),
           if (onDelete != null)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20),
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
               onPressed: onDelete,
               tooltip: 'Delete',
               style: IconButton.styleFrom(

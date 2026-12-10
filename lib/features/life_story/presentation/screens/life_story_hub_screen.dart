@@ -1,9 +1,15 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/constants/app_tokens.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
 import '../../../caregiver/data/repositories/caregiver_repository_impl.dart';
+import '../../data/patient_scope.dart';
+import '../widgets/no_patient_view.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
@@ -12,8 +18,6 @@ import '../widgets/memory_card.dart';
 import '../widgets/memory_detail_actions.dart';
 import '../../data/datasources/recall_session_repository.dart';
 import '../../data/datasources/recall_session_service.dart';
-import 'recall_progress_screen.dart';
-import 'recall_session_screen.dart';
 
 class LifeStoryHubScreen extends StatefulWidget {
   final MemoryRepository? memoryRepository;
@@ -38,7 +42,6 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
   bool _isLoading = true;
   List<MemoryModel> _memories = [];
 
-  String _caregiverName = 'Caregiver';
   String _patientName = 'Patient';
   String _patientDetails = 'Stage not set';
   String _patientId = '';
@@ -54,42 +57,25 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null) _patientId = widget.patientId!;
+    _patientId = PatientScope.resolve(widget.patientId) ?? '';
     if (widget.patientName != null) _patientName = widget.patientName!;
     _loadHubData();
   }
 
   Future<void> _loadHubData() async {
+    // The patient was fixed in initState (PatientScope) and is never replaced
+    // here: a caregiver may have several linked patients and must see the
+    // one they opened, not "the first linked patient".
     if (_isPatientView) {
-      final firebaseUser = Firebase.apps.isNotEmpty
-          ? AuthStateService.instance.currentFirebaseUser
-          : null;
-      _patientId = _patientId.isNotEmpty ? _patientId : firebaseUser?.uid ?? '';
       _patientName =
           widget.patientName ??
           (Firebase.apps.isNotEmpty
               ? AuthStateService.instance.currentUserProfile?.name
               : null) ??
-          firebaseUser?.displayName ??
+          (Firebase.apps.isNotEmpty
+              ? AuthStateService.instance.currentFirebaseUser?.displayName
+              : null) ??
           'My';
-    } else if (Firebase.apps.isNotEmpty) {
-      try {
-        final user = AuthStateService.instance.currentUserProfile;
-        if (user != null && user.name.isNotEmpty) {
-          _caregiverName = user.name;
-        }
-
-        final firebaseUser = AuthStateService.instance.currentFirebaseUser;
-        if (firebaseUser != null) {
-          final patients = await CaregiverRepositoryImpl()
-              .getLinkedPatientProfiles(caregiverId: firebaseUser.uid);
-          if (patients.isNotEmpty) {
-            final p = patients.first;
-            _patientName = p.name;
-            _patientId = p.uid;
-          }
-        }
-      } catch (_) {}
     }
 
     if (_patientId.isEmpty) {
@@ -153,7 +139,7 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -237,8 +223,8 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                       runSpacing: 8,
                       children: memory.taggedPeople.map((person) {
                         return Chip(
-                          backgroundColor: const Color(0xFFEFF6FF),
-                          side: const BorderSide(color: Color(0xFFBFDBFE)),
+                          backgroundColor: AppColors.surfaceBlue,
+                          side: const BorderSide(color: AppColors.primarySoft),
                           avatar: CircleAvatar(
                             backgroundColor: AppColors.primary,
                             child: Text(
@@ -275,13 +261,13 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: AppColors.surfaceSubtle,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
                         children: [
                           const CircleAvatar(
-                            backgroundColor: Color(0xFF2EAA55),
+                            backgroundColor: AppColors.success,
                             radius: 18,
                             child: Icon(
                               Icons.play_arrow_rounded,
@@ -302,7 +288,7 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                             '0:${memory.audioDurationSeconds.toString().padLeft(2, '0')}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
@@ -342,15 +328,12 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
   }
 
   /// Patients start an interactive session (FE-5); caregivers see progress.
-  void _showRecallSessionDialog() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _isPatientView
-            ? RecallSessionScreen(patientId: _patientId)
-            : RecallProgressScreen(patientId: _patientId),
-      ),
-    );
-  }
+  void _showRecallSessionDialog() => AppNavigator.toPatientId(
+    context,
+    _isPatientView ? AppRoutes.recallSession : AppRoutes.recallProgress,
+    _patientId,
+    patientName: _patientName,
+  );
 
   String _monthName(int month) {
     const months = [
@@ -372,13 +355,13 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isLoading && _patientId.isEmpty) return const NoPatientView();
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bgGradientTop,
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
-          : Column(
+          ? const AppLoadingView()
+          : AppBackdrop(
+              child: Column(
               children: [
                 Expanded(
                   child: SingleChildScrollView(
@@ -410,16 +393,12 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                               ),
                               if (!_isPatientView)
                                 TextButton(
-                                  onPressed: () {
-                                    Navigator.pushNamed(
-                                      context,
-                                      AppRoutes.memoryLibrary,
-                                      arguments: {
-                                        'patientId': _patientId,
-                                        'readOnly': _isPatientView,
-                                      },
-                                    );
-                                  },
+                                  onPressed: () => AppNavigator.toPatientId(
+                                    context,
+                                    AppRoutes.memoryLibrary,
+                                    _patientId,
+                                    patientName: _patientName,
+                                  ),
                                   child: const Text(
                                     'See all',
                                     style: TextStyle(
@@ -529,7 +508,7 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                                   end: Alignment.bottomRight,
                                   colors: [
                                     Color(0xFF48BB78),
-                                    Color(0xFF2EAA55),
+                                    AppColors.success,
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(20),
@@ -591,7 +570,7 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                                               ? '"Who is this?" • 8 photos'
                                               : '${_memories.length} memories ready for recall',
                                           style: TextStyle(
-                                            color: Color(0xFFE8F5E9),
+                                            color: AppColors.successLight,
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -625,159 +604,71 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                 ),
               ],
             ),
+            ),
     );
   }
 
+  /// Shared page header plus a light summary card: whose story, their
+  /// dementia stage and recent recall score.
   Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0F325E), Color(0xFF135896), Color(0xFF1A6CB0)],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Bar: Greeting & Notifications
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back',
-                    onPressed: () {
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Good evening',
-                          style: TextStyle(
-                            color: Color(0xFFBFDBFE),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _caregiverName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.notifications_none_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('No new life story notifications.'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 22),
-
-              // Translucent Glassmorphic Patient Card
-              Container(
-                width: double.infinity,
+    final title = _isPatientView ? 'My memories' : "$_patientName's life story";
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppPageHeader(title: title),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    width: 1.2,
-                  ),
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.lgAll,
+                  border: Border.all(color: AppColors.borderSoft, width: 1.2),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: AppColors.shadowSoft,
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Row(
                   children: [
-                    // Avatar
                     Container(
                       width: 52,
                       height: 52,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.25),
+                      decoration: const BoxDecoration(
+                        color: AppColors.primaryLight,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2.0),
                       ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.person_rounded,
-                          color: Colors.white,
-                          size: 32,
-                        ),
+                      child: const Icon(
+                        Icons.person_rounded,
+                        color: AppColors.primary,
+                        size: 30,
                       ),
                     ),
                     const SizedBox(width: 14),
-
-                    // Patient Info
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             _patientName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: -0.2,
-                            ),
+                            style: AppTextStyles.cardTitle,
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            _patientDetails,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w400,
-                            ),
+                            '$_patientDetails  •  ${_memories.length} '
+                            '${_memories.length == 1 ? 'memory' : 'memories'}',
+                            style: AppTextStyles.caption,
                           ),
                         ],
                       ),
                     ),
-
-                    // Recall Percentage
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -786,28 +677,24 @@ class _LifeStoryHubScreenState extends State<LifeStoryHubScreen> {
                               ? '--'
                               : '$_recallPercentage%',
                           style: const TextStyle(
-                            color: Color(0xFF4ADE80),
+                            color: AppColors.success,
                             fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           _recallPercentage == null
                               ? 'no sessions yet'
                               : 'recall',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: AppTextStyles.caption,
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

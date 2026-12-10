@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
@@ -7,9 +8,9 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_ui_kit.dart';
-import '../../../../core/widgets/cognicare_bottom_bar.dart';
+import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../services/auth_state_service.dart';
-import '../../../authentication/data/repositories/auth_repository_impl.dart';
 import '../../../profile/data/models/health_profile.dart';
 import '../../../profile/data/models/user_profile.dart';
 import '../../../profile/data/repositories/profile_repository_impl.dart';
@@ -24,7 +25,6 @@ class CaregiverDashboard extends StatefulWidget {
 }
 
 class _CaregiverDashboardState extends State<CaregiverDashboard> {
-  int _selectedBottomIndex = 0;
   bool _isLoading = true;
   List<UserProfile> _linkedPatients = [];
   String _caregiverName = 'Caregiver';
@@ -45,16 +45,15 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
       _caregiverName = user.displayName ?? 'Caregiver';
 
       try {
+        // Patients and the caregiver's own profile load at the same time.
+        final ownFuture = ProfileRepositoryImpl()
+            .getUserProfile(uid: _caregiverId)
+            .then<UserProfile?>((p) => p, onError: (_) => null);
         final patients = await CaregiverRepositoryImpl()
             .getLinkedPatientProfiles(caregiverId: _caregiverId);
-        String? photo;
-        try {
-          final own = await ProfileRepositoryImpl().getUserProfile(
-            uid: _caregiverId,
-          );
-          photo = own?.photoBase64;
-          if (own != null && own.name.isNotEmpty) _caregiverName = own.name;
-        } catch (_) {}
+        final own = await ownFuture;
+        final String? photo = own?.photoBase64;
+        if (own != null && own.name.isNotEmpty) _caregiverName = own.name;
         if (mounted) {
           setState(() {
             _photo = photo;
@@ -90,9 +89,6 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
               title: const Text('Link Patient'),
               content: Form(
                 key: formKey,
@@ -194,24 +190,15 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
     );
   }
 
-  Future<void> _handleLogout() async {
-    await AuthRepositoryImpl().signOut();
-    AuthStateService.instance.setCurrentUser(null);
-    if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
-  }
 
   @override
   Widget build(BuildContext context) {
     final count = _linkedPatients.length;
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: Colors.white,
-      body: AppBackdrop(
-        child: SafeArea(
-          child: _isLoading
+    return AppScaffold(
+      showBack: false,
+      navTab: AppNavTab.home,
+      padding: EdgeInsets.zero,
+      body: _isLoading
               ? const AppLoader(message: 'Loading dashboard...')
               : RefreshIndicator(
                   onRefresh: _loadDashboardData,
@@ -219,7 +206,7 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                     children: [
                       Row(
                         children: [
@@ -259,7 +246,8 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                           ),
                           IconButton(
                             tooltip: 'Logout',
-                            onPressed: _handleLogout,
+                            onPressed: () =>
+                                AppNavigator.confirmSignOut(context),
                             style: IconButton.styleFrom(
                               backgroundColor: Colors.white,
                             ),
@@ -311,13 +299,11 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                                       snapshot.data?.dementiaStage ??
                                       'Unspecified',
                                   relationship: 'Linked patient',
-                                  onViewDetails: () {
-                                    Navigator.pushNamed(
-                                      context,
-                                      AppRoutes.linkedPatient,
-                                      arguments: patient,
-                                    );
-                                  },
+                                  onViewDetails: () => AppNavigator.toPatient(
+                                    context,
+                                    AppRoutes.linkedPatient,
+                                    patient,
+                                  ),
                                 );
                               },
                             ),
@@ -325,26 +311,6 @@ class _CaregiverDashboardState extends State<CaregiverDashboard> {
                     ],
                   ),
                 ),
-        ),
-      ),
-      bottomNavigationBar: CogniCareBottomBar(
-        currentIndex: _selectedBottomIndex,
-        isCaregiver: true,
-        onTap: (index) async {
-          if (index == 1) {
-            await Navigator.pushNamed(context, AppRoutes.caregiverProfile);
-            if (mounted) {
-              setState(() {
-                _selectedBottomIndex = 0;
-              });
-            }
-          } else {
-            setState(() {
-              _selectedBottomIndex = index;
-            });
-          }
-        },
-      ),
     );
   }
 }

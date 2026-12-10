@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 import '../../data/models/therapy_models.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 
 class CognitiveGameScreen extends StatefulWidget {
@@ -317,7 +317,7 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
                       ? 'Pairs matched: ${_matchedCards.length ~/ 2} of ${_cards.length ~/ 2}'
                       : 'Step ${_questionIndex + 1} of ${_questions.length}',
                   style: const TextStyle(
-                    color: TherapyColors.body,
+                    color: AppColors.textBody,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -356,20 +356,20 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TherapyCard(
-          color: const Color(0xFFE7F7F1),
+          color: AppColors.successLight,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
                 Icons.menu_book_rounded,
-                color: TherapyColors.tealDark,
+                color: AppColors.brandTeal,
                 size: 28,
               ),
               const SizedBox(height: 12),
               const Text(
                 _story,
                 style: TextStyle(
-                  color: TherapyColors.navy,
+                  color: AppColors.titleNavy,
                   fontSize: 16,
                   height: 1.55,
                 ),
@@ -394,20 +394,20 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
               ? _buildLocationBoard(question.studyObjects!)
               : Center(
                   child: TherapyCard(
-                    color: const Color(0xFFE7F7F1),
+                    color: AppColors.successLight,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
                           Icons.numbers_rounded,
-                          color: TherapyColors.tealDark,
+                          color: AppColors.brandTeal,
                           size: 32,
                         ),
                         const SizedBox(height: 12),
                         Text(
                           question.studyContent ?? '',
                           style: const TextStyle(
-                            color: TherapyColors.navy,
+                            color: AppColors.titleNavy,
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1,
@@ -436,7 +436,7 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
       itemBuilder: (context, index) {
         final object = objects[index];
         return TherapyCard(
-          color: const Color(0xFFE7F7F1),
+          color: AppColors.successLight,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -449,7 +449,7 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
               Text(
                 object.label,
                 style: const TextStyle(
-                  color: TherapyColors.navy,
+                  color: AppColors.titleNavy,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -468,7 +468,7 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
         Text(
           question.prompt,
           style: const TextStyle(
-            color: TherapyColors.navy,
+            color: AppColors.titleNavy,
             fontSize: 22,
             fontWeight: FontWeight.w800,
           ),
@@ -501,7 +501,7 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
             _matchedCards.contains(index) || _openCards.contains(index);
         final card = _cards[index];
         return Material(
-          color: isVisible ? const Color(0xFFE7F7F1) : Colors.white,
+          color: isVisible ? AppColors.successLight : Colors.white,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -509,7 +509,7 @@ class _CognitiveGameScreenState extends State<CognitiveGameScreen> {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFD8E5EA)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Center(
                 child: isVisible
@@ -542,7 +542,7 @@ class _AnswerOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFE7F7F1) : Colors.white,
+      color: selected ? AppColors.successLight : Colors.white,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -555,14 +555,14 @@ class _AnswerOption extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected
-                  ? TherapyColors.tealDark
-                  : const Color(0xFFD8E5EA),
+                  ? AppColors.brandTeal
+                  : AppColors.border,
             ),
           ),
           child: Text(
             label,
             style: const TextStyle(
-              color: TherapyColors.navy,
+              color: AppColors.titleNavy,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -627,7 +627,7 @@ class _GameImage extends StatelessWidget {
         errorBuilder: (context, error, stackTrace) => Container(
           width: width,
           height: height,
-          color: const Color(0xFFDCEEF4),
+          color: AppColors.borderSoft,
         ),
       ),
     );
@@ -643,14 +643,14 @@ class _HiddenGameImage extends StatelessWidget {
       width: 88,
       height: 88,
       decoration: BoxDecoration(
-        color: const Color(0xFFE7F7F1),
+        color: AppColors.successLight,
         borderRadius: BorderRadius.circular(12),
       ),
       child: const Center(
         child: Text(
           '?',
           style: TextStyle(
-            color: TherapyColors.primary,
+            color: AppColors.primary,
             fontSize: 36,
             fontWeight: FontWeight.w800,
           ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/therapy_colors.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../widgets/therapy_common.dart';
 import '../widgets/therapy_illustrations.dart';
 
@@ -71,7 +71,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
               const Text(
                 'Deep Breathing',
                 style: TextStyle(
-                  color: TherapyColors.navy,
+                  color: AppColors.titleNavy,
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                 ),
@@ -80,7 +80,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
               const Text(
                 'Take slow, deep breaths. This helps calm your mind and reduce stress.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: TherapyColors.body, fontSize: 14.5, height: 1.4),
+                style: TextStyle(color: AppColors.textBody, fontSize: 14.5, height: 1.4),
               ),
               const Spacer(),
               AnimatedBuilder(
@@ -101,7 +101,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
                               colors: [
-                                const Color(0xFFBDEBFF).withValues(alpha: 0.2),
+                                AppColors.primarySoft.withValues(alpha: 0.2),
                                 const Color(0xFF7ED6F5).withValues(alpha: 0.18),
                                 const Color(0xFF3BB7E6).withValues(alpha: 0.12),
                               ],
@@ -115,7 +115,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                                 Text(
                                   inhaling ? 'Breathe in' : 'Breathe out',
                                   style: const TextStyle(
-                                    color: TherapyColors.navy,
+                                    color: AppColors.titleNavy,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -123,7 +123,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                                 const SizedBox(height: 4),
                                 Icon(
                                   inhaling ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                                  color: TherapyColors.primary,
+                                  color: AppColors.primary,
                                 ),
                               ],
                             ),
@@ -146,7 +146,7 @@ class _RelaxationExerciseScreenState extends State<RelaxationExerciseScreen>
                 child: const Text(
                   'Complete Exercise',
                   style: TextStyle(
-                    color: TherapyColors.primaryDark,
+                    color: AppColors.primaryDark,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

@@ -1,5 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../data/models/emotion_models.dart';
@@ -46,12 +50,14 @@ class _EmotionHistoryScreenState extends State<EmotionHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final name = widget.patientName?.trim();
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          name == null || name.isEmpty ? 'Mood History' : "$name's Mood History",
-        ),
-      ),
+    final ownHistory =
+        Firebase.apps.isNotEmpty &&
+        FirebaseAuth.instance.currentUser?.uid == widget.patientId;
+    return AppScaffold(
+      title: ownHistory || name == null || name.isEmpty
+          ? 'My mood history'
+          : "$name's mood history",
+      padding: EdgeInsets.zero,
       body: StreamBuilder<List<EmotionLogEntry>>(
         stream: _stream,
         builder: (context, snapshot) {
@@ -81,13 +87,13 @@ class _EmotionHistoryScreenState extends State<EmotionHistoryScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
-              SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 7, label: Text('7 days')),
-                  ButtonSegment(value: 30, label: Text('30 days')),
+              AppPillTabs<int>(
+                tabs: const [
+                  AppPillTab(7, 'Last 7 days'),
+                  AppPillTab(30, 'Last 30 days'),
                 ],
-                selected: {_days},
-                onSelectionChanged: (s) => setState(() => _days = s.first),
+                selected: _days,
+                onChanged: (days) => setState(() => _days = days),
               ),
               const SizedBox(height: 14),
               _SummaryRow(summary: summary),
@@ -206,7 +212,7 @@ class _SummaryRow extends StatelessWidget {
                         : Icons.trending_down_rounded,
                     color: change > 0
                         ? AppColors.brandTeal
-                        : const Color(0xFFE5484D),
+                        : AppColors.error,
                   ),
               ],
             ),
@@ -262,8 +268,8 @@ class _InsightsCard extends StatelessWidget {
                     InsightLevel.info => Icons.info_outline_rounded,
                   },
                   color: switch (insight.level) {
-                    InsightLevel.alert => const Color(0xFFE5484D),
-                    InsightLevel.watch => const Color(0xFFF59E0B),
+                    InsightLevel.alert => AppColors.error,
+                    InsightLevel.watch => AppColors.warning,
                     InsightLevel.info => AppColors.primary,
                   },
                 ),

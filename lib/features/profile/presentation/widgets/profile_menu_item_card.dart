@@ -22,7 +22,7 @@ class ProfileMenuItemCard extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.gradient = AppGradients.blue,
-    this.iconBgColor = const Color(0xFFEFF6FF),
+    this.iconBgColor = AppColors.surfaceBlue,
     this.iconColor = AppColors.titleNavy,
   });
 

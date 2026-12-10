@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 import '../../data/models/therapy_models.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 
 class AssessmentActivityScreen extends StatefulWidget {
@@ -13,7 +13,12 @@ class AssessmentActivityScreen extends StatefulWidget {
     required this.activityNumber,
     required this.totalActivities,
     required this.onComplete,
+    this.studiedEarlier = false,
   });
+
+  /// Delayed recall: the words were learned at the start of the session, so
+  /// this activity goes straight to the questions.
+  final bool studiedEarlier;
 
   final AssessmentActivityDefinition definition;
   final int activityNumber;
@@ -48,8 +53,13 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
     super.initState();
     _questions = _questionsFor(widget.definition.kind);
     _isCardGame = widget.definition.kind == AssessmentActivityKind.cardMatching;
-    _studySeconds = widget.definition.kind == AssessmentActivityKind.delayedRecall ? 5 : 0;
-    if (_studySeconds > 0) _startTimer();
+    final delayed = widget.definition.kind == AssessmentActivityKind.delayedRecall;
+    if (delayed && widget.studiedEarlier) {
+      _isStudying = false;
+    } else {
+      _studySeconds = delayed ? 5 : 0;
+      if (_studySeconds > 0) _startTimer();
+    }
   }
 
   @override
@@ -186,15 +196,18 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Activity ${widget.activityNumber} of ${widget.totalActivities}',
-                  style: const TextStyle(color: TherapyColors.tealDark, fontSize: 18, fontWeight: FontWeight.w800),
+                  style: const TextStyle(color: AppColors.brandTeal, fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  widget.definition.instruction,
-                  style: const TextStyle(color: TherapyColors.body, fontSize: 20, height: 1.35),
+                  widget.studiedEarlier
+                      ? 'At the start of this check-up you saw three words. '
+                            'Which ones do you remember?'
+                      : widget.definition.instruction,
+                  style: const TextStyle(color: AppColors.textBody, fontSize: 20, height: 1.35),
                 ),
               ),
               const SizedBox(height: 18),
@@ -210,12 +223,12 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
     if (_isCardGame) return _buildCards();
     if (_isStudying) return _buildStudy();
     final question = _questions[_questionIndex];
-    return Column(
+    return _PinnedColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Question ${_questionIndex + 1} of ${_questions.length}', style: const TextStyle(color: TherapyColors.navy, fontSize: 22, fontWeight: FontWeight.w800)),
+        Text('Question ${_questionIndex + 1} of ${_questions.length}', style: const TextStyle(color: AppColors.titleNavy, fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 20),
-        Text(question.prompt, style: const TextStyle(color: TherapyColors.navy, fontSize: 27, fontWeight: FontWeight.w800)),
+        Text(question.prompt, style: const TextStyle(color: AppColors.titleNavy, fontSize: 27, fontWeight: FontWeight.w800)),
         const SizedBox(height: 20),
         ...List.generate(question.options.length, (index) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -225,7 +238,7 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
             onTap: () => setState(() => _selected = index),
           ),
         )),
-        const Spacer(),
+        const _PinBreak(),
         _LargeButton(label: _questionIndex == _questions.length - 1 ? 'Finish activity' : 'Next question', onPressed: _selected == null ? () {} : _submitAnswer),
       ],
     );
@@ -257,26 +270,26 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
       AssessmentActivityKind.delayedRecall => 'Orange   Garden   River',
       AssessmentActivityKind.cardMatching => '',
     };
-    return Column(
+    return _PinnedColumn(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TherapyCard(
-          color: const Color(0xFFE7F7F1),
-          child: Text(text, style: const TextStyle(color: TherapyColors.navy, fontSize: 24, height: 1.5, fontWeight: FontWeight.w700)),
+          color: AppColors.successLight,
+          child: Text(text, style: const TextStyle(color: AppColors.titleNavy, fontSize: 24, height: 1.5, fontWeight: FontWeight.w700)),
         ),
-        const Spacer(),
-        if (isDelayed) Center(child: Text('Remember for $_studySeconds seconds', style: const TextStyle(color: TherapyColors.tealDark, fontSize: 22, fontWeight: FontWeight.w800))),
+        const _PinBreak(),
+        if (isDelayed) Center(child: Text('Remember for $_studySeconds seconds', style: const TextStyle(color: AppColors.brandTeal, fontSize: 22, fontWeight: FontWeight.w800))),
         const SizedBox(height: 16),
         _LargeButton(label: _studySeconds > 0 ? 'Please remember' : 'Begin questions', onPressed: _studySeconds > 0 ? () {} : _beginQuestions),
       ],
     );
   }
 
-  Widget _buildStoryStudy() => Column(
+  Widget _buildStoryStudy() => _PinnedColumn(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TherapyCard(
-            color: const Color(0xFFE7F7F1),
+            color: AppColors.successLight,
             child: Column(
               children: [
                 Row(
@@ -288,19 +301,19 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text('Lina carried a blue basket to the market. She bought oranges and bread, then met Omar near the fountain.', style: TextStyle(color: TherapyColors.navy, fontSize: 22, height: 1.45, fontWeight: FontWeight.w700)),
+                const Text('Lina carried a blue basket to the market. She bought oranges and bread, then met Omar near the fountain.', style: TextStyle(color: AppColors.titleNavy, fontSize: 22, height: 1.45, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
-          const Spacer(),
+          const _PinBreak(),
           _LargeButton(label: 'Begin questions', onPressed: _beginQuestions),
         ],
       );
 
-  Widget _buildDelayedStudy() => Column(
+  Widget _buildDelayedStudy() => _PinnedColumn(
         children: [
           TherapyCard(
-            color: const Color(0xFFE7F7F1),
+            color: AppColors.successLight,
             child: Column(
               children: [
                 Row(
@@ -312,12 +325,12 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Text('Orange     Garden     River', style: TextStyle(color: TherapyColors.navy, fontSize: 22, fontWeight: FontWeight.w800)),
+                const Text('Orange     Garden     River', style: TextStyle(color: AppColors.titleNavy, fontSize: 22, fontWeight: FontWeight.w800)),
               ],
             ),
           ),
-          const Spacer(),
-          Center(child: Text('Remember for $_studySeconds seconds', style: const TextStyle(color: TherapyColors.tealDark, fontSize: 22, fontWeight: FontWeight.w800))),
+          const _PinBreak(),
+          Center(child: Text('Remember for $_studySeconds seconds', style: const TextStyle(color: AppColors.brandTeal, fontSize: 22, fontWeight: FontWeight.w800))),
           const SizedBox(height: 16),
           _LargeButton(label: _studySeconds > 0 ? 'Please remember' : 'Begin questions', onPressed: _studySeconds > 0 ? () {} : _beginQuestions),
         ],
@@ -343,10 +356,10 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
         ],
       );
 
-  Widget _buildVisualStudyRow(List<String> labels) => Column(
+  Widget _buildVisualStudyRow(List<String> labels) => _PinnedColumn(
         children: [
           TherapyCard(
-            color: const Color(0xFFE7F7F1),
+            color: AppColors.successLight,
             child: Wrap(
               alignment: WrapAlignment.center,
               spacing: 18,
@@ -354,25 +367,25 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
               children: labels.map((label) => _ObjectVisual(label: label, size: 82)).toList(),
             ),
           ),
-          const Spacer(),
+          const _PinBreak(),
           _LargeButton(label: 'Begin questions', onPressed: _beginQuestions),
         ],
       );
 
-  Widget _buildPatternStudy() => Column(
+  Widget _buildPatternStudy() => _PinnedColumn(
         children: [
           TherapyCard(
-            color: const Color(0xFFE7F7F1),
+            color: AppColors.successLight,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: const [
                 _PatternTile(color: Color(0xFF3B9AE1), shape: Icons.circle),
-                _PatternTile(color: Color(0xFFE56B9A), shape: Icons.square_rounded),
+                _PatternTile(color: AppColors.accentPink, shape: Icons.square_rounded),
                 _PatternTile(color: Color(0xFF3B9AE1), shape: Icons.circle),
               ],
             ),
           ),
-          const Spacer(),
+          const _PinBreak(),
           _LargeButton(label: 'Begin questions', onPressed: _beginQuestions),
         ],
       );
@@ -384,7 +397,7 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
         Text(
           'Pairs found: ${_matchedCards.length ~/ 2} of 3',
           style: const TextStyle(
-            color: TherapyColors.navy,
+            color: AppColors.titleNavy,
             fontSize: 22,
             fontWeight: FontWeight.w800,
           ),
@@ -400,7 +413,7 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
                 onTap: () => _tapCard(index),
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
-                  decoration: BoxDecoration(color: visible ? const Color(0xFFE7F7F1) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: TherapyColors.primary)),
+                  decoration: BoxDecoration(color: visible ? AppColors.successLight : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary)),
                   padding: const EdgeInsets.all(7),
                   child: visible
                       ? _AnimalImage(url: _animalImageUrls[cards[index]]!)
@@ -429,7 +442,7 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
             errorBuilder: (context, error, stackTrace) => const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFFBDEBFF), Color(0xFFE7F7F1)],
+                  colors: [AppColors.primarySoft, AppColors.successLight],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -446,7 +459,7 @@ class _AssessmentActivityScreenState extends State<AssessmentActivityScreen> {
     Widget build(BuildContext context) => DecoratedBox(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF0066BD), Color(0xFF39A9DB)],
+              colors: [AppColors.primary, Color(0xFF39A9DB)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -494,7 +507,7 @@ class _AnswerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: selected ? const Color(0xFFE7F7F1) : Colors.white,
+        color: selected ? AppColors.successLight : Colors.white,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
@@ -503,8 +516,8 @@ class _AnswerButton extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 64),
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? TherapyColors.tealDark : TherapyColors.primary, width: 2)),
-            child: Text(label, style: const TextStyle(color: TherapyColors.navy, fontSize: 21, fontWeight: FontWeight.w700)),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? AppColors.brandTeal : AppColors.primary, width: 2)),
+            child: Text(label, style: const TextStyle(color: AppColors.titleNavy, fontSize: 21, fontWeight: FontWeight.w700)),
           ),
         ),
       );
@@ -521,7 +534,7 @@ class _LargeButton extends StatelessWidget {
         width: double.infinity,
         child: ElevatedButton(
           onPressed: onPressed,
-          style: ElevatedButton.styleFrom(backgroundColor: TherapyColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
           child: Text(label, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
         ),
       );
@@ -534,13 +547,13 @@ class _VisualStudyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TherapyCard(
-        color: const Color(0xFFE7F7F1),
+        color: AppColors.successLight,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             _ObjectVisual(label: label, size: 64),
             const SizedBox(height: 5),
-            Text(position, style: const TextStyle(color: TherapyColors.navy, fontSize: 16, fontWeight: FontWeight.w700)),
+            Text(position, style: const TextStyle(color: AppColors.titleNavy, fontSize: 16, fontWeight: FontWeight.w700)),
           ],
         ),
       );
@@ -586,17 +599,17 @@ class _ObjectPainter extends CustomPainter {
           'leaf' => const Color(0xFF3FA36A),
           'moon' => const Color(0xFF8C9BE8),
           'apple' => const Color(0xFFE56B6F),
-          'orange' => const Color(0xFFF0A100),
-          'cup' => const Color(0xFF5B9DEF),
-          'clock' => const Color(0xFF9B6BDB),
-          'book' => const Color(0xFFE56B9A),
+          'orange' => AppColors.accentAmber,
+          'cup' => AppColors.accentSky,
+          'clock' => AppColors.accentPurple,
+          'book' => AppColors.accentPink,
           'bag' => const Color(0xFF9B7555),
-          'key' => const Color(0xFFF0A100),
-          'basket' => const Color(0xFF5B9DEF),
+          'key' => AppColors.accentAmber,
+          'basket' => AppColors.accentSky,
           'bread' => const Color(0xFFD9A441),
           'garden' => const Color(0xFF3FA36A),
-          'river' => const Color(0xFF5B9DEF),
-          _ => TherapyColors.primary,
+          'river' => AppColors.accentSky,
+          _ => AppColors.primary,
         };
     if (label == 'sun' || label == 'moon' || label == 'orange' || label == 'apple' || label == 'clock') {
       canvas.drawCircle(center, 25 * scale, fill);
@@ -630,7 +643,7 @@ class _ObjectPainter extends CustomPainter {
       canvas.drawLine(center.translate(-10 * scale, -8 * scale), center.translate(-10 * scale, 8 * scale), Paint()..color = Colors.white..strokeWidth = 3 * scale);
       canvas.drawLine(center.translate(4 * scale, -8 * scale), center.translate(4 * scale, 8 * scale), Paint()..color = Colors.white..strokeWidth = 3 * scale);
     } else if (label == 'garden' || label == 'river') {
-      final landscape = Paint()..color = label == 'river' ? const Color(0xFF5B9DEF) : const Color(0xFF3FA36A);
+      final landscape = Paint()..color = label == 'river' ? AppColors.accentSky : const Color(0xFF3FA36A);
       canvas.drawOval(Rect.fromCenter(center: center.translate(0, 14 * scale), width: 58 * scale, height: 22 * scale), landscape);
       canvas.drawRect(Rect.fromCenter(center: center.translate(0, 25 * scale), width: 54 * scale, height: 10 * scale), landscape);
     }
@@ -638,4 +651,128 @@ class _ObjectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ObjectPainter oldDelegate) => oldDelegate.label != label;
+}
+
+/// The learning step of the delayed recall test, shown at the START of a
+/// check-up; the questions come after the other activities (scope FE5).
+class DelayedRecallLearnScreen extends StatefulWidget {
+  const DelayedRecallLearnScreen({super.key, required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  State<DelayedRecallLearnScreen> createState() =>
+      _DelayedRecallLearnScreenState();
+}
+
+class _DelayedRecallLearnScreenState extends State<DelayedRecallLearnScreen> {
+  int _seconds = 8;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _seconds = _seconds > 0 ? _seconds - 1 : 0);
+      if (_seconds == 0) _timer?.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TherapyPage(
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: _PinnedColumn(
+            children: [
+              const TherapyBackHeader(title: 'Remember these words'),
+              const Text(
+                'Please remember these three words. I will ask you about them '
+                'at the end of the check-up.',
+                style: TextStyle(color: AppColors.textBody, fontSize: 20, height: 1.35),
+              ),
+              const SizedBox(height: 18),
+              TherapyCard(
+                color: AppColors.successLight,
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: const [
+                        _ObjectVisual(label: 'orange', size: 86),
+                        _ObjectVisual(label: 'garden', size: 86),
+                        _ObjectVisual(label: 'river', size: 86),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Orange     Garden     River',
+                      style: TextStyle(color: AppColors.titleNavy, fontSize: 22, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+              const _PinBreak(),
+              _LargeButton(
+                label: _seconds > 0 ? 'Remember them ($_seconds)' : 'I will remember them',
+                onPressed: _seconds > 0 ? () {} : widget.onDone,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Marks where the scrolling part of a [_PinnedColumn] ends.
+class _PinBreak extends StatelessWidget {
+  const _PinBreak();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// A column whose children before [_PinBreak] scroll, while the children
+/// after it (the main button) stay at the bottom, so nothing is ever pushed
+/// off a small screen.
+class _PinnedColumn extends StatelessWidget {
+  const _PinnedColumn({
+    required this.children,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
+  });
+
+  final List<Widget> children;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final split = children.indexWhere((child) => child is _PinBreak);
+    if (split < 0) {
+      return Column(crossAxisAlignment: crossAxisAlignment, children: children);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: crossAxisAlignment,
+              children: children.sublist(0, split),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...children.sublist(split + 1),
+      ],
+    );
+  }
 }

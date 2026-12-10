@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 import '../../data/mock_therapy_data.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
-import '../widgets/therapy_illustrations.dart';
 
 class RecommendationHomeScreen extends StatelessWidget {
   const RecommendationHomeScreen({
@@ -15,6 +14,10 @@ class RecommendationHomeScreen extends StatelessWidget {
     required this.onOpenMemory,
     this.activities,
     this.recommendedActivity,
+    this.reason =
+        'A gentle start for today. After a mood check-in, suggestions follow '
+        'how you feel.',
+    this.moodEmoji,
   });
 
   final VoidCallback onOpenTypes;
@@ -25,135 +28,50 @@ class RecommendationHomeScreen extends StatelessWidget {
   final List<TherapyActivity>? activities;
   final TherapyActivity? recommendedActivity;
 
+  /// Why [recommendedActivity] was chosen.
+  final String reason;
+
+  /// Emoji of the mood it was based on, if any.
+  final String? moodEmoji;
+
   @override
   Widget build(BuildContext context) {
     final activity = recommendedActivity ??
         (activities != null && activities!.isNotEmpty ? activities!.first : MockTherapyCatalog.breathing);
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
-          Row(
-            children: [
-              const TherapyBrandMark(),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'CogniCare ',
-                            style: TextStyle(
-                              color: TherapyColors.navy,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          TextSpan(
-                            text: 'AI',
-                            style: TextStyle(
-                              color: TherapyColors.tealDark,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      'Smarter Support. Brighter Days.',
-                      style: TextStyle(
-                        color: TherapyColors.primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const TherapyBellButton(),
-            ],
-          ),
-          const SizedBox(height: 22),
-          const Text(
-            'Good Morning, ${TherapyMocks.patientFirstName}!',
-            style: TextStyle(
-              color: TherapyColors.navy,
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            "Let's do something good for your mind today.",
-            style: TextStyle(color: TherapyColors.body, fontSize: 14.5, height: 1.4),
-          ),
-          const SizedBox(height: 18),
+          // Why this activity: the patient's latest mood check-in (FE-3).
           TherapyCard(
-            color: const Color(0xFFE7F7F1),
+            color: AppColors.successLight,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   width: 54,
                   height: 54,
+                  alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     color: Colors.white,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.favorite_rounded, color: TherapyColors.tealDark),
+                  child: moodEmoji == null
+                      ? const Icon(
+                          Icons.favorite_rounded,
+                          color: AppColors.brandTeal,
+                        )
+                      : Text(moodEmoji!, style: const TextStyle(fontSize: 28)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          style: const TextStyle(color: TherapyColors.body, fontSize: 13.5, height: 1.4),
-                          children: [
-                            const TextSpan(text: 'Based on your current mood '),
-                            TextSpan(
-                              text: 'we recommend a ${activity.category} practice',
-                              style: const TextStyle(
-                                color: TherapyColors.navy,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const TextSpan(text: ' to support your routine.'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 40,
-                        child: ElevatedButton(
-                          onPressed: onStartRecommended,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: TherapyColors.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('Start Now', style: TextStyle(fontWeight: FontWeight.w700)),
-                              SizedBox(width: 6),
-                              Icon(Icons.arrow_forward_rounded, size: 16),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    reason,
+                    style: const TextStyle(
+                      color: AppColors.textBody,
+                      fontSize: 15,
+                      height: 1.45,
+                    ),
                   ),
                 ),
               ],
@@ -163,7 +81,7 @@ class RecommendationHomeScreen extends StatelessWidget {
           const Text(
             "Today's Recommendation",
             style: TextStyle(
-              color: TherapyColors.navy,
+              color: AppColors.titleNavy,
               fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
@@ -182,7 +100,7 @@ class RecommendationHomeScreen extends StatelessWidget {
                       Text(
                         activity.title,
                         style: const TextStyle(
-                          color: TherapyColors.navy,
+                          color: AppColors.titleNavy,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                         ),
@@ -191,7 +109,7 @@ class RecommendationHomeScreen extends StatelessWidget {
                       Text(
                         '${activity.category}  •  ${activity.durationLabel}',
                         style: const TextStyle(
-                          color: TherapyColors.tealDark,
+                          color: AppColors.brandTeal,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -199,7 +117,7 @@ class RecommendationHomeScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         activity.description,
-                        style: const TextStyle(color: TherapyColors.body, fontSize: 12.5, height: 1.35),
+                        style: const TextStyle(color: AppColors.textBody, fontSize: 12.5, height: 1.35),
                       ),
                     ],
                   ),
@@ -211,29 +129,29 @@ class RecommendationHomeScreen extends StatelessWidget {
           Row(
             children: [
               _QuickAction(
-                color: const Color(0xFFE7F7F1),
-                iconColor: TherapyColors.tealDark,
+                color: AppColors.successLight,
+                iconColor: AppColors.brandTeal,
                 icon: Icons.sports_esports_rounded,
                 label: 'Mind Games\n& Activities',
                 onTap: onOpenCognitive,
               ),
               _QuickAction(
-                color: TherapyColors.cardPink,
-                iconColor: const Color(0xFFE56B9A),
+                color: AppColors.cardPink,
+                iconColor: AppColors.accentPink,
                 icon: Icons.psychology_alt_rounded,
                 label: 'Memory\nExercises',
                 onTap: onOpenMemory,
               ),
               _QuickAction(
-                color: TherapyColors.cardPeach,
-                iconColor: const Color(0xFFF0A100),
+                color: AppColors.cardPeach,
+                iconColor: AppColors.accentAmber,
                 icon: Icons.lightbulb_rounded,
                 label: 'Wellness\nTips',
                 onTap: onOpenWellness,
               ),
               _QuickAction(
-                color: TherapyColors.cardPurple,
-                iconColor: const Color(0xFF9B6BDB),
+                color: AppColors.cardPurple,
+                iconColor: AppColors.accentPurple,
                 icon: Icons.apps_rounded,
                 label: 'View All',
                 onTap: onOpenTypes,
@@ -241,7 +159,6 @@ class RecommendationHomeScreen extends StatelessWidget {
             ],
           ),
         ],
-      ),
     );
   }
 }
@@ -279,7 +196,7 @@ class _QuickAction extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: TherapyColors.navy,
+                color: AppColors.titleNavy,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 height: 1.2,

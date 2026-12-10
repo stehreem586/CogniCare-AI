@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../services/auth_state_service.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../../../services/auth_state_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../widgets/splash_background.dart';
 import '../widgets/splash_header_widget.dart';
@@ -46,23 +47,24 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthState() async {
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-
     try {
-      final user = await AuthRepositoryImpl().getCurrentUser().timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => null,
-      );
+      // No fixed delay: wait only until Firebase has restored the saved
+      // sign-in (instant on mobile, a moment on the web), then load the
+      // profile. Signed-out users see the welcome screen right away.
+      final firebaseUser = await AuthStateService.instance.authStateChanges
+          .first
+          .timeout(const Duration(seconds: 4), onTimeout: () => null);
+      if (!mounted) return;
+      final user = firebaseUser == null
+          ? null
+          : await AuthRepositoryImpl().getCurrentUser().timeout(
+              const Duration(seconds: 6),
+              onTimeout: () => null,
+            );
       if (!mounted) return;
 
       if (user != null) {
-        AuthStateService.instance.setCurrentUser(user);
-        if (user.role == 'caregiver') {
-          Navigator.of(context).pushReplacementNamed(AppRoutes.caregiverDashboard);
-        } else {
-          Navigator.of(context).pushReplacementNamed(AppRoutes.adaptiveTherapy);
-        }
+        AppNavigator.signedIn(context, user);
       } else {
         setState(() {
           _isCheckingAuth = false;
@@ -84,11 +86,11 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _onGetStartedPressed() {
-    Navigator.of(context).pushNamed(AppRoutes.signup);
+    AppNavigator.push(context, AppRoutes.signup);
   }
 
   void _onSignInPressed() {
-    Navigator.of(context).pushNamed(AppRoutes.login);
+    AppNavigator.push(context, AppRoutes.login);
   }
 
   @override
@@ -137,8 +139,8 @@ class _SplashScreenState extends State<SplashScreen>
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: [
-                                          Color(0xFF0A60C2),
-                                          Color(0xFF074393),
+                                          AppColors.splashButtonTop,
+                                          AppColors.splashButtonBottom,
                                         ],
                                       ),
                                       borderRadius: BorderRadius.circular(28),

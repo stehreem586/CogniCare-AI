@@ -83,7 +83,7 @@ class _AppTextFieldState extends State<AppTextField> {
               width: 42,
               height: 42,
               decoration: const BoxDecoration(
-                color: Color(0xFFE8F3FF),
+                color: AppColors.primaryLight,
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -116,14 +116,14 @@ class _AppTextFieldState extends State<AppTextField> {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Color(0xFFC8DFF4),
+              color: AppColors.borderBlue,
               width: 1.2,
             ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Color(0xFFC8DFF4),
+              color: AppColors.borderBlue,
               width: 1.2,
             ),
           ),
@@ -137,14 +137,14 @@ class _AppTextFieldState extends State<AppTextField> {
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Colors.redAccent,
+              color: AppColors.error,
               width: 1.2,
             ),
           ),
           focusedErrorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Colors.redAccent,
+              color: AppColors.error,
               width: 1.8,
             ),
           ),

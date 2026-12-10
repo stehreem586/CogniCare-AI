@@ -41,6 +41,22 @@
       min-height: 100%;
     }
 
+    /* Shown instantly while the app downloads; removed on the first frame. */
+    body { background: linear-gradient(#e8f3fc, #d4e9f8); }
+    #cc-loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #0b2f5c; transition: opacity .25s;
+    }
+    #cc-loading .name { font-size: 26px; font-weight: 800; letter-spacing: -.3px; }
+    #cc-loading .name span { color: #14a3a0; }
+    #cc-loading .spin {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 4px solid #c7def2; border-top-color: #0b63b6;
+      animation: cc-spin .9s linear infinite;
+    }
+    @keyframes cc-spin { to { transform: rotate(360deg); } }
   </style>
 
   <!-- iOS meta tags & icons -->
@@ -52,7 +68,7 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>cognicare_ai</title>
+  <title>CogniCare AI</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -64,6 +80,18 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <div id="cc-loading" aria-label="Loading CogniCare AI">
+    <div class="name">CogniCare <span>AI</span></div>
+    <div class="spin"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('cc-loading');
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 300);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

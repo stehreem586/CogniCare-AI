@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cognicare_ai/features/emotion_analysis/data/models/emotion_models.dart';
 import 'package:cognicare_ai/features/emotion_analysis/data/repositories/emotion_repository.dart';
@@ -6,6 +7,8 @@ import 'package:cognicare_ai/features/emotion_analysis/presentation/screens/emot
 import 'package:cognicare_ai/features/emotion_analysis/presentation/screens/emotion_history_screen.dart';
 import 'package:cognicare_ai/features/emotion_analysis/services/emotion_analysis_service.dart';
 import 'package:cognicare_ai/features/emotion_analysis/services/emotion_api_client.dart';
+import 'package:cognicare_ai/features/emotion_analysis/services/live_face_controller.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -26,6 +29,57 @@ class _MemoryRepository implements EmotionRepository {
 
   @override
   Future<void> deleteEntry(String patientId, String entryId) async {}
+}
+
+class _FailingRepository extends _MemoryRepository {
+  bool fail = true;
+
+  @override
+  Future<String> saveEntry(EmotionLogEntry entry) async {
+    if (fail) {
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+    }
+    return super.saveEntry(entry);
+  }
+}
+
+/// A camera reading whose readiness the test controls.
+class _FakeLiveFace extends LiveFaceController {
+  _FakeLiveFace() : super(apiClient: EmotionApiClient(baseUrl: 'http://test'));
+
+  int frames = 0;
+
+  @override
+  int get goodFrames => frames;
+
+  @override
+  bool get isReady => frames >= framesNeeded;
+
+  @override
+  List<Uint8List> bestFrames() => [];
+
+  @override
+  Future<void> start(FaceFrameSource source) async {}
+
+  @override
+  void stop() {}
+
+  @override
+  void reset() => frames = 0;
+
+  void becomeReady() {
+    frames = framesNeeded;
+    notifyListeners();
+  }
+}
+
+Future<void> _tapVisible(WidgetTester tester, Key key) async {
+  await tester.scrollUntilVisible(
+    find.byKey(key),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(find.byKey(key));
 }
 
 EmotionAnalysisService _offlineService() => EmotionAnalysisService(
@@ -140,7 +194,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text("Amina's Mood History"), findsOneWidget);
+    expect(find.text("Amina's mood history"), findsOneWidget);
     expect(find.byKey(const ValueKey('emotion-wellbeing-score')), findsOneWidget);
     expect(find.text('Evening restlessness'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -149,5 +203,104 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Check-ins (4)'), findsOneWidget);
+  });
+
+  testWidgets('camera closes and the mood is recorded once the face is read', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final live = _FakeLiveFace();
+    final repository = _MemoryRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EmotionCheckInScreen(
+          patientId: 'patient-1',
+          analysisService: _offlineService(),
+          repository: repository,
+          liveFaceController: live,
+          useLiveCamera: true,
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('emotion-text-field')),
+      'I feel happy and relaxed today.',
+    );
+    await _tapVisible(tester, const ValueKey('emotion-camera-button'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('emotion-camera-stop')), findsOneWidget);
+
+    live.becomeReady();
+    await tester.pumpAndSettle();
+
+    // No button pressed: the camera closed and the check-in was saved.
+    expect(find.byKey(const ValueKey('emotion-camera-stop')), findsNothing);
+    expect(repository.saved, hasLength(1));
+  });
+
+  testWidgets('camera closes by itself after the time limit', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EmotionCheckInScreen(
+          patientId: 'patient-1',
+          analysisService: _offlineService(),
+          repository: _MemoryRepository(),
+          liveFaceController: _FakeLiveFace(),
+          useLiveCamera: true,
+        ),
+      ),
+    );
+    await _tapVisible(tester, const ValueKey('emotion-camera-button'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('emotion-camera-stop')), findsOneWidget);
+
+    await tester.pump(EmotionCheckInScreen.maxCameraTime);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('emotion-camera-stop')), findsNothing);
+    expect(find.textContaining('closed the camera'), findsOneWidget);
+  });
+
+  testWidgets('a refused save says why and can be retried', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final repository = _FailingRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EmotionCheckInScreen(
+          patientId: 'patient-1',
+          analysisService: _offlineService(),
+          repository: repository,
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('emotion-text-field')),
+      'I feel calm.',
+    );
+    await _tapVisible(tester, const ValueKey('emotion-analyze-button'));
+    await tester.pumpAndSettle();
+
+    final retry = find.byKey(const ValueKey('emotion-save-retry'));
+    await tester.scrollUntilVisible(
+      retry,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('security rules'), findsOneWidget);
+
+    repository.fail = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved to your mood diary'), findsOneWidget);
+    expect(repository.saved, hasLength(1));
   });
 }

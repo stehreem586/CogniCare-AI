@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 /// The category of a node in the memory relationship graph
 enum RelationshipNodeType { person, place, event }
@@ -55,9 +56,9 @@ class RelationshipNode {
   Color get primaryColor {
     switch (type) {
       case RelationshipNodeType.person:
-        return const Color(0xFF2563EB); // Blue
+        return AppColors.info; // Blue
       case RelationshipNodeType.place:
-        return const Color(0xFF1E6B38); // Dark Forest Green
+        return AppColors.successDark; // Dark Forest Green
       case RelationshipNodeType.event:
         return const Color(0xFF65A30D); // Lime / Light Green
     }

@@ -168,7 +168,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Good evening'), findsOneWidget);
+      // Shared header with the patient's name; no fixed greeting.
+      expect(find.text('Good evening'), findsNothing);
+      expect(find.text("Mr. Rahim Khan's life story"), findsOneWidget);
       expect(find.text('Mr. Rahim Khan'), findsOneWidget);
       expect(find.text("Mr. Rahim Khan's Memories"), findsOneWidget);
       expect(find.text('See all'), findsOneWidget);
@@ -335,7 +337,10 @@ void main() {
 
       // 1. Header elements matching FE-3
       expect(find.text('Relationship map'), findsOneWidget);
-      expect(find.text('Tap a node to explore connections'), findsOneWidget);
+      expect(
+        find.text('Tap a person or place'),
+        findsOneWidget,
+      );
 
       // 2. Bottom card for selected node (default Ayesha matching design)
       expect(find.text('Ayesha • Daughter'), findsOneWidget);
@@ -430,7 +435,7 @@ void main() {
 
       // 1. Header elements matching FE-4
       expect(find.text('Recall prompts'), findsOneWidget);
-      expect(find.text('Generated from stored memories'), findsOneWidget);
+      expect(find.text('From stored memories'), findsOneWidget);
       expect(find.text('Generate'), findsOneWidget);
 
       // 2. Featured prompt card

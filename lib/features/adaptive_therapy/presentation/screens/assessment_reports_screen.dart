@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/constants/app_colors.dart';
 
 import '../../data/models/therapy_models.dart';
 import '../../data/repositories/adaptive_therapy_repository.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 
 class AssessmentReportsScreen extends StatefulWidget {
   const AssessmentReportsScreen({
     super.key,
     required this.patientId,
-    this.onBack,
+    this.embedded = false,
   });
 
   final String patientId;
-  final VoidCallback? onBack;
+
+  /// Shown inside the check-up module (which has the header) instead of as
+  /// its own page.
+  final bool embedded;
 
   @override
   State<AssessmentReportsScreen> createState() =>
@@ -44,8 +48,8 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
     // This screen is used both inside the assessment module and as a pushed
     // route from the caregiver view. The pushed route has no Material parent,
     // while ExpansionTile requires one for ink/elevation/theme rendering.
-    return Material(
-      color: Colors.white,
+    final content = Material(
+      color: Colors.transparent,
       child: SafeArea(
         child: FutureBuilder<List<AssessmentSessionReport>>(
           future: _reports,
@@ -70,53 +74,13 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
                 children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () {
-                          if (widget.onBack != null) {
-                            widget.onBack!();
-                          } else if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: TherapyColors.navy,
-                          size: 30,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Expanded(
-                        child: Text(
-                          'Assessment Reports',
-                          style: TextStyle(
-                            color: TherapyColors.navy,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'Completed assessments only. Incomplete sessions are not shown here.',
-                    style: TextStyle(
-                      color: TherapyColors.body,
-                      fontSize: 20,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
                   if (todayReport == null)
                     const TherapyCard(
-                      color: Color(0xFFEAF4FF),
+                      color: AppColors.infoLight,
                       child: Text(
                         'No assessment completed today. Your score and activity details will appear here after you finish one.',
                         style: TextStyle(
-                          color: TherapyColors.navy,
+                          color: AppColors.titleNavy,
                           fontSize: 20,
                           height: 1.4,
                         ),
@@ -126,14 +90,14 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                     const Text(
                       'Today\'s assessment',
                       style: TextStyle(
-                        color: TherapyColors.navy,
+                        color: AppColors.titleNavy,
                         fontSize: 25,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 10),
                     TherapyCard(
-                      color: const Color(0xFFE7F7F1),
+                      color: AppColors.successLight,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -143,7 +107,7 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                                 child: Text(
                                   'Completed',
                                   style: TextStyle(
-                                    color: TherapyColors.tealDark,
+                                    color: AppColors.brandTeal,
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -152,7 +116,7 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                               Text(
                                 '${todayReport.overallScore} / 100',
                                 style: const TextStyle(
-                                  color: TherapyColors.navy,
+                                  color: AppColors.titleNavy,
                                   fontSize: 30,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -163,7 +127,7 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                           Text(
                             '${todayReport.activityScores.length} of 3 activities completed',
                             style: const TextStyle(
-                              color: TherapyColors.body,
+                              color: AppColors.textBody,
                               fontSize: 20,
                             ),
                           ),
@@ -177,7 +141,7 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                                     child: Text(
                                       score.activityTitle,
                                       style: const TextStyle(
-                                        color: TherapyColors.navy,
+                                        color: AppColors.titleNavy,
                                         fontSize: 18,
                                       ),
                                     ),
@@ -185,7 +149,7 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                                   Text(
                                     '${score.score}%',
                                     style: const TextStyle(
-                                      color: TherapyColors.tealDark,
+                                      color: AppColors.brandTeal,
                                       fontSize: 19,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -204,7 +168,7 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
                       child: Text(
                         'No completed assessments yet.',
                         style: TextStyle(
-                          color: TherapyColors.navy,
+                          color: AppColors.titleNavy,
                           fontSize: 21,
                         ),
                       ),
@@ -219,6 +183,12 @@ class _AssessmentReportsScreenState extends State<AssessmentReportsScreen> {
           },
         ),
       ),
+    );
+    if (widget.embedded) return content;
+    return AppScaffold(
+      title: 'Check-up reports',
+      padding: EdgeInsets.zero,
+      body: content,
     );
   }
 
@@ -240,20 +210,25 @@ class _ReportCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: TherapyCard(
-      child: ExpansionTile(
+      // Material on the card itself, so the row's tap ink is visible.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(top: 10),
         title: Text(
           '${report.overallScore} / 100',
           style: const TextStyle(
-            color: TherapyColors.navy,
+            color: AppColors.titleNavy,
             fontSize: 25,
             fontWeight: FontWeight.w900,
           ),
         ),
         subtitle: Text(
           _date(report.completedAt!),
-          style: const TextStyle(color: TherapyColors.body, fontSize: 18),
+          style: const TextStyle(color: AppColors.textBody, fontSize: 18),
         ),
         children: report.activityScores
             .map(
@@ -265,7 +240,7 @@ class _ReportCard extends StatelessWidget {
                       child: Text(
                         score.activityTitle,
                         style: const TextStyle(
-                          color: TherapyColors.navy,
+                          color: AppColors.titleNavy,
                           fontSize: 19,
                         ),
                       ),
@@ -273,7 +248,7 @@ class _ReportCard extends StatelessWidget {
                     Text(
                       '${score.score}%',
                       style: const TextStyle(
-                        color: TherapyColors.tealDark,
+                        color: AppColors.brandTeal,
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
                       ),
@@ -283,6 +258,7 @@ class _ReportCard extends StatelessWidget {
               ),
             )
             .toList(),
+        ),
       ),
     ),
   );
@@ -307,7 +283,7 @@ class _ProgressSummary extends StatelessWidget {
             const Text(
               'Overall progress history',
               style: TextStyle(
-                color: TherapyColors.navy,
+                color: AppColors.titleNavy,
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
               ),
@@ -315,10 +291,11 @@ class _ProgressSummary extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'Oldest to newest assessment scores',
-              style: TextStyle(color: TherapyColors.body, fontSize: 18),
+              style: TextStyle(color: AppColors.textBody, fontSize: 18),
             ),
             const SizedBox(height: 18),
             SizedBox(
+              width: double.infinity,
               height: 150,
               child: CustomPaint(
                 painter: _ProgressPainter(
@@ -334,7 +311,7 @@ class _ProgressSummary extends StatelessWidget {
                     (report) => Text(
                       _ProgressPainter.shortDate(report.completedAt!),
                       style: const TextStyle(
-                        color: TherapyColors.muted,
+                        color: AppColors.textSubtle,
                         fontSize: 13,
                       ),
                     ),
@@ -346,7 +323,7 @@ class _ProgressSummary extends StatelessWidget {
               Text(
                 _ProgressPainter.trendText(reports),
                 style: const TextStyle(
-                  color: TherapyColors.body,
+                  color: AppColors.textBody,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
@@ -366,10 +343,10 @@ class _ProgressPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = TherapyColors.primary
+      ..color = AppColors.primary
       ..strokeWidth = 5
       ..style = PaintingStyle.stroke;
-    final dot = Paint()..color = TherapyColors.tealDark;
+    final dot = Paint()..color = AppColors.brandTeal;
     if (scores.length < 2) return;
     final path = Path();
     for (var index = 0; index < scores.length; index++) {

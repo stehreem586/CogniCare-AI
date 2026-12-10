@@ -1,11 +1,14 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import '../../../../app/routes.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/constants/app_tokens.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
-import '../../../caregiver/data/repositories/caregiver_repository_impl.dart';
 import '../../../profile/data/repositories/profile_repository_impl.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
+import '../../data/patient_scope.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
@@ -90,11 +93,12 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
   List<MemoryModel> _allMemories = [];
 
   String _patientName = 'Rahim';
-  String _patientId = 'patient_rahim_khan';
+  String _patientId = '';
   int? _patientBirthYear;
   DateTime? _patientBirthDate;
 
   String _selectedEra = 'Childhood';
+  bool _eraChosen = false;
   final List<String> _eras = const ['Childhood', 'Adulthood', 'Recent'];
 
   bool get _isPatientView =>
@@ -106,14 +110,7 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null && widget.patientId!.trim().isNotEmpty) {
-      _patientId = widget.patientId!;
-    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
-      _patientId =
-          AuthStateService.instance.currentUserProfile?.uid ??
-          AuthStateService.instance.currentFirebaseUser?.uid ??
-          '';
-    }
+    _patientId = PatientScope.resolve(widget.patientId) ?? '';
     if (widget.patientName != null && widget.patientName!.trim().isNotEmpty) {
       _patientName = widget.patientName!;
     } else if (_isPatientView && Firebase.apps.isNotEmpty) {
@@ -149,24 +146,6 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
   }
 
   Future<void> _loadData() async {
-    if (Firebase.apps.isNotEmpty &&
-        !_isPatientView &&
-        (widget.patientId == null || widget.patientId!.trim().isEmpty)) {
-      try {
-        final firebaseUser = AuthStateService.instance.currentFirebaseUser;
-        if (firebaseUser != null) {
-          final patients = await CaregiverRepositoryImpl()
-              .getLinkedPatientProfiles(caregiverId: firebaseUser.uid);
-          if (patients.isNotEmpty) {
-            final p = patients.first;
-            _patientName = p.name.split(' ').first;
-            _patientId = p.uid;
-            _applyProfileBirthInfo(p.dateOfBirth);
-          }
-        }
-      } catch (_) {}
-    }
-
     if (widget.patientBirthYear == null &&
         widget.patientBirthDate == null &&
         _patientId.isNotEmpty) {
@@ -193,6 +172,15 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
       setState(() {
         _allMemories = list;
         _isLoading = false;
+        // First visit: open the first era that has memories, not an empty one.
+        if (!_eraChosen && _getFilteredMemories().isEmpty) {
+          for (final era in _eras) {
+            _selectedEra = era;
+            if (_getFilteredMemories().isNotEmpty) break;
+          }
+          if (_getFilteredMemories().isEmpty) _selectedEra = _eras.first;
+        }
+        _eraChosen = true;
       });
     }
   }
@@ -254,7 +242,7 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -348,8 +336,8 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                       runSpacing: 8,
                       children: memory.taggedPeople.map((person) {
                         return Chip(
-                          backgroundColor: const Color(0xFFEFF6FF),
-                          side: const BorderSide(color: Color(0xFFBFDBFE)),
+                          backgroundColor: AppColors.surfaceBlue,
+                          side: const BorderSide(color: AppColors.primarySoft),
                           avatar: CircleAvatar(
                             backgroundColor: AppColors.primary,
                             child: Text(
@@ -386,13 +374,13 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: AppColors.surfaceSubtle,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
                         children: [
                           const CircleAvatar(
-                            backgroundColor: Color(0xFF2EAA55),
+                            backgroundColor: AppColors.success,
                             radius: 18,
                             child: Icon(
                               Icons.play_arrow_rounded,
@@ -413,7 +401,7 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                             '0:${memory.audioDurationSeconds.toString().padLeft(2, '0')}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
@@ -457,12 +445,11 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
     final filteredMemories = _getFilteredMemories();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bgGradientTop,
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
-          : Column(
+          ? const AppLoadingView()
+          : AppBackdrop(
+            child: Column(
               children: [
                 Expanded(
                   child: RefreshIndicator(
@@ -553,72 +540,32 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                 ),
               ],
             ),
+          ),
     );
   }
 
+  /// Shared page header, whose story this is, and the era filter.
   Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0F325E), Color(0xFF135896), Color(0xFF1A6CB0)],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      child: Stack(
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Decorative subtle curved teal highlight in upper right corner
-          Positioned(
-            right: -30,
-            top: -20,
-            child: Container(
-              width: 170,
-              height: 170,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF2E8B57).withValues(alpha: 0.16),
-              ),
-            ),
-          ),
-
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Title
-                  const Text(
-                    'Life timeline',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  // Subtitle: "Rahim's story, from childhood to today"
-                  Text(
-                    "$_patientName's story, from childhood to today",
-                    style: const TextStyle(
-                      color: Color(0xFFBFDBFE),
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // Segmented Pill Filter Container
-                  _buildEraFilterPills(),
-                ],
-              ),
+          const AppPageHeader(title: 'Life timeline'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isPatientView
+                      ? 'My story, from childhood to today'
+                      : "$_patientName's story, from childhood to today",
+                  style: AppTextStyles.body,
+                ),
+                const SizedBox(height: 14),
+                _buildEraFilterPills(),
+              ],
             ),
           ),
         ],
@@ -630,8 +577,9 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: AppColors.borderSoft),
       ),
       child: Row(
         children: _eras.map((era) {
@@ -649,7 +597,7 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                 curve: Curves.easeInOut,
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.white : Colors.transparent,
+                  color: isSelected ? AppColors.primary : Colors.transparent,
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: isSelected
                       ? [
@@ -666,8 +614,8 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
                     era,
                     style: TextStyle(
                       color: isSelected
-                          ? const Color(0xFF0F325E)
-                          : Colors.white,
+                          ? Colors.white
+                          : AppColors.textBody,
                       fontSize: 13.5,
                       fontWeight: isSelected
                           ? FontWeight.w700
@@ -692,9 +640,9 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: AppColors.surfaceBlue,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
+              border: Border.all(color: AppColors.primarySoft, width: 1.5),
             ),
             child: const Icon(
               Icons.auto_stories_outlined,
@@ -713,11 +661,13 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Add stories from $_patientName\'s $_selectedEra to build out this part of the life timeline.',
+            _isPatientView
+                ? 'Your caregiver can add memories from this time of your life.'
+                : 'Add stories from $_patientName\'s $_selectedEra to build out this part of the life timeline.',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 13.5,
-              color: Color(0xFF64748B),
+              color: AppColors.textMuted,
               height: 1.4,
             ),
           ),
@@ -725,18 +675,16 @@ class _LifeTimelineScreenState extends State<LifeTimelineScreen> {
           if (!_isPatientView)
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.of(context).pushNamed(
-                  AppRoutes.newMemory,
-                  arguments: {
-                    'patientId': _patientId,
-                    'era': _selectedEra,
-                  },
+                AppNavigator.toMemoryForm(
+                  context,
+                  patientId: _patientId,
+                  era: _selectedEra,
                 );
               },
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text('Add $_selectedEra memory'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2EAA55),
+                backgroundColor: AppColors.success,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,

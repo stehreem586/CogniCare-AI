@@ -80,4 +80,20 @@ void main() {
 
     expect(AssessmentService.overallScore(scores), 80);
   });
+
+  test('delayed recall is always asked last, after the other activities', () {
+    final delayed = AssessmentCatalog.activities.firstWhere(
+      (a) => a.kind == AssessmentActivityKind.delayedRecall,
+    );
+    final others = AssessmentCatalog.activities
+        .where((a) => a.kind != AssessmentActivityKind.delayedRecall)
+        .take(2)
+        .toList();
+    final ordered = AssessmentService.delayedRecallLast([
+      delayed,
+      ...others,
+    ]);
+    expect(ordered.last.kind, AssessmentActivityKind.delayedRecall);
+    expect(ordered.take(2), others);
+  });
 }

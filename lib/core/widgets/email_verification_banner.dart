@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
 import '../utils/snackbar_utils.dart';
 
 /// Shows a gentle reminder while the signed-in user's email is unverified.
@@ -56,9 +57,9 @@ class _EmailVerificationBannerState extends State<EmailVerificationBanner> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4E5),
+        color: AppColors.warningLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFB74D)),
+        border: Border.all(color: AppColors.warning),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

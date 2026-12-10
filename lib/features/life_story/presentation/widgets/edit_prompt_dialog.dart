@@ -69,7 +69,7 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: AppColors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -92,7 +92,7 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
               'Memory: ${widget.prompt.memoryTitle}',
               style: const TextStyle(
                 fontSize: 13,
-                color: Color(0xFF64748B),
+                color: AppColors.textMuted,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -131,7 +131,7 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
                 final isSelected = _difficulty == diff;
                 Color activeColor;
                 if (diff == 'Easy') {
-                  activeColor = const Color(0xFF0066BD);
+                  activeColor = AppColors.primary;
                 } else if (diff == 'Medium') {
                   activeColor = const Color(0xFFE65100);
                 } else {
@@ -152,12 +152,12 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? activeColor.withValues(alpha: 0.14)
-                              : const Color(0xFFF1F5F9),
+                              : AppColors.surfaceSubtle,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
                                 ? activeColor
-                                : const Color(0xFFCBD5E1),
+                                : AppColors.borderStrong,
                             width: isSelected ? 1.8 : 1.0,
                           ),
                         ),
@@ -167,7 +167,7 @@ class _EditPromptDialogState extends State<EditPromptDialog> {
                             style: TextStyle(
                               color: isSelected
                                   ? activeColor
-                                  : const Color(0xFF475569),
+                                  : AppColors.textSecondary,
                               fontWeight: isSelected
                                   ? FontWeight.bold
                                   : FontWeight.w500,

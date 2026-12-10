@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/app_navigator.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -119,17 +120,7 @@ class _SignupScreenState extends State<SignupScreen> {
           await Future.delayed(const Duration(milliseconds: 1500));
           if (!mounted) return;
 
-          if (roleStr == 'caregiver') {
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AppRoutes.caregiverDashboard,
-              (route) => false,
-            );
-          } else {
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AppRoutes.adaptiveTherapy,
-              (route) => false,
-            );
-          }
+          AppNavigator.resetTo(context, AppRoutes.homeFor(roleStr));
         } else {
           if (mounted) {
             SnackbarUtils.showError(context, 'Failed to create profile. Please try again.');
@@ -150,7 +141,7 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   void _navigateToLogin() {
-    Navigator.of(context).pushNamed(AppRoutes.login);
+    AppNavigator.push(context, AppRoutes.login);
   }
 
   @override

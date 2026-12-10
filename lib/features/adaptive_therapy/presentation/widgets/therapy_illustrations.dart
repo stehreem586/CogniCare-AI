@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../theme/therapy_colors.dart';
+import '../../../../core/constants/app_colors.dart';
 
 class TherapyBrandMark extends StatelessWidget {
   const TherapyBrandMark({super.key, this.size = 42});
@@ -17,11 +17,11 @@ class TherapyBrandMark extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF7DE3C2), Color(0xFF2EC4A0)],
+          colors: [Color(0xFF7DE3C2), AppColors.accentTeal],
         ),
         boxShadow: [
           BoxShadow(
-            color: TherapyColors.teal.withValues(alpha: 0.28),
+            color: AppColors.accentTeal.withValues(alpha: 0.28),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -291,13 +291,13 @@ class MiniPuzzlePiece extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: selected ? TherapyColors.primary : const Color(0xFFD7E4F0),
+                color: selected ? AppColors.primary : const Color(0xFFD7E4F0),
                 width: selected ? 2.4 : 1,
               ),
               boxShadow: selected
                   ? [
                       BoxShadow(
-                        color: TherapyColors.primary.withValues(alpha: 0.18),
+                        color: AppColors.primary.withValues(alpha: 0.18),
                         blurRadius: 8,
                       ),
                     ]
@@ -312,7 +312,7 @@ class MiniPuzzlePiece extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: selected ? TherapyColors.navy : TherapyColors.muted,
+              color: selected ? AppColors.titleNavy : AppColors.textSubtle,
             ),
           ),
         ],
@@ -416,12 +416,12 @@ class _MoodChartPainter extends CustomPainter {
 
     final dotColors = [
       const Color(0xFFF5C542),
-      const Color(0xFF2EC4A0),
-      const Color(0xFF5B9DEF),
+      AppColors.accentTeal,
+      AppColors.accentSky,
       const Color(0xFFF5C542),
-      const Color(0xFF2EC4A0),
-      const Color(0xFF5B9DEF),
-      const Color(0xFF2EC4A0),
+      AppColors.accentTeal,
+      AppColors.accentSky,
+      AppColors.accentTeal,
     ];
     for (var i = 0; i < values.length; i++) {
       final x = chart.left + dx * i;
@@ -459,7 +459,7 @@ class _SmileyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, 58);
-    canvas.drawCircle(c, 36, Paint()..color = const Color(0xFF2EC4A0));
+    canvas.drawCircle(c, 36, Paint()..color = AppColors.accentTeal);
     canvas.drawCircle(c.translate(-11, -8), 4.2, Paint()..color = Colors.white);
     canvas.drawCircle(c.translate(11, -8), 4.2, Paint()..color = Colors.white);
     final smile = Path()

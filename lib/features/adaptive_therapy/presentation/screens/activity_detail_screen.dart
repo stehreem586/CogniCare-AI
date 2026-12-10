@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/mock_therapy_data.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 
 class ActivityDetailScreen extends StatelessWidget {
@@ -29,7 +29,7 @@ class ActivityDetailScreen extends StatelessWidget {
                 activity.title,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: TherapyColors.navy,
+                  color: AppColors.titleNavy,
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                 ),
@@ -38,12 +38,12 @@ class ActivityDetailScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.spa_rounded, size: 16, color: TherapyColors.tealDark),
+                  const Icon(Icons.spa_rounded, size: 16, color: AppColors.brandTeal),
                   const SizedBox(width: 6),
                   Text(
                     '${activity.category}   •   ${activity.durationLabel}',
                     style: const TextStyle(
-                      color: TherapyColors.tealDark,
+                      color: AppColors.brandTeal,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -55,7 +55,7 @@ class ActivityDetailScreen extends StatelessWidget {
                 child: Text(
                   'Description',
                   style: TextStyle(
-                    color: TherapyColors.navy,
+                    color: AppColors.titleNavy,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
@@ -66,7 +66,7 @@ class ActivityDetailScreen extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   activity.description,
-                  style: const TextStyle(color: TherapyColors.body, fontSize: 14.5, height: 1.45),
+                  style: const TextStyle(color: AppColors.textBody, fontSize: 14.5, height: 1.45),
                 ),
               ),
               const SizedBox(height: 20),
@@ -75,7 +75,7 @@ class ActivityDetailScreen extends StatelessWidget {
                 child: Text(
                   'Benefits',
                   style: TextStyle(
-                    color: TherapyColors.navy,
+                    color: AppColors.titleNavy,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
@@ -87,11 +87,11 @@ class ActivityDetailScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      const Icon(Icons.check_circle_rounded, color: TherapyColors.tealDark, size: 20),
+                      const Icon(Icons.check_circle_rounded, color: AppColors.brandTeal, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         benefit,
-                        style: const TextStyle(color: TherapyColors.body, fontSize: 14.5),
+                        style: const TextStyle(color: AppColors.textBody, fontSize: 14.5),
                       ),
                     ],
                   ),

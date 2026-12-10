@@ -1,8 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import '../../../../app/routes.dart';
+import '../widgets/life_story_bottom_bar.dart';
+import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../services/auth_state_service.dart';
+import '../../data/patient_scope.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/models/recall_prompt_model.dart';
 import '../../data/datasources/recall_prompt_service.dart';
@@ -38,11 +41,8 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
   List<MemoryModel> _memories = [];
   List<RecallPromptModel> _prompts = [];
   int _featuredIndex = 0;
-  String _activityType = 'Who is this?';
-  String? _activityFeedback;
-  bool _showHint = false;
 
-  String _patientId = 'patient_rahim_khan';
+  String _patientId = '';
 
   bool get _isPatientView =>
       widget.readOnly ||
@@ -53,14 +53,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
   void initState() {
     super.initState();
     _memoryRepository = widget.memoryRepository ?? MemoryRepositoryImpl();
-    if (widget.patientId != null && widget.patientId!.trim().isNotEmpty) {
-      _patientId = widget.patientId!;
-    } else if (_isPatientView && Firebase.apps.isNotEmpty) {
-      _patientId =
-          AuthStateService.instance.currentUserProfile?.uid ??
-          AuthStateService.instance.currentFirebaseUser?.uid ??
-          '';
-    }
+    _patientId = PatientScope.resolve(widget.patientId) ?? '';
 
     // Demo prompts are only used when Firebase is not initialised (widget
     // tests). In the real app prompts come from Firestore and the patient's
@@ -72,7 +65,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
     }
     _prompts = _promptService.prompts;
 
-    if (!_isPatientView) {
+    if (!_isPatientView && _patientId.isNotEmpty) {
       _loadData();
     } else {
       _isLoading = false;
@@ -126,14 +119,16 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
       SnackBar(
         content: Row(
           children: const [
-            Icon(Icons.auto_awesome_rounded, color: Colors.amber, size: 20),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text('New recall prompt generated from memories!'),
+            Icon(
+              Icons.auto_awesome_rounded,
+              color: AppColors.accentAmber,
+              size: 20,
             ),
+            SizedBox(width: 8),
+            Expanded(child: Text('New recall prompt generated from memories!')),
           ],
         ),
-        backgroundColor: const Color(0xFF0F325E),
+        backgroundColor: AppColors.navyDeep,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -155,7 +150,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF2EAA55),
+        backgroundColor: AppColors.success,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -179,7 +174,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Prompt updated successfully!'),
-                backgroundColor: Color(0xFF0066BD),
+                backgroundColor: AppColors.primary,
               ),
             );
           },
@@ -208,7 +203,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Smart schedule updated to daily at $newTime'),
-            backgroundColor: const Color(0xFF0066BD),
+            backgroundColor: AppColors.primary,
           ),
         );
       }
@@ -237,304 +232,107 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bgGradientTop,
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 1. Curved Navy Header matching media_1795109518619_1f82d867.jpg
-                        _buildHeader(),
+          ? const AppLoadingView()
+          : AppBackdrop(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 1. Curved Navy Header matching media_1795109518619_1f82d867.jpg
+                          _buildHeader(),
 
-                        const SizedBox(height: 18),
+                          const SizedBox(height: 18),
 
-                        // 2. Large Featured Prompt Card
-                        if (featuredPrompt != null)
+                          // 2. Large Featured Prompt Card
+                          if (featuredPrompt != null)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: _buildFeaturedCard(featuredPrompt),
+                            ),
+
+                          const SizedBox(height: 16),
+
+                          // 3. Queued Upcoming Prompts List
+                          if (queuedPrompts.isNotEmpty) ...[
+                            ...queuedPrompts.map((entry) {
+                              final idx = entry.key;
+                              final prompt = entry.value;
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  10,
+                                ),
+                                child: _buildQueueCard(prompt, idx),
+                              );
+                            }),
+                          ],
+
+                          const SizedBox(height: 8),
+
+                          // 4. Smart Schedule Banner
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: _buildFeaturedCard(featuredPrompt),
+                            child: _buildScheduleBanner(),
                           ),
 
-                        const SizedBox(height: 16),
-
-                        // 3. Queued Upcoming Prompts List
-                        if (queuedPrompts.isNotEmpty) ...[
-                          ...queuedPrompts.map((entry) {
-                            final idx = entry.key;
-                            final prompt = entry.value;
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                              child: _buildQueueCard(prompt, idx),
-                            );
-                          }),
+                          const SizedBox(height: 28),
                         ],
-
-                        const SizedBox(height: 8),
-
-                        // 4. Smart Schedule Banner
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: _buildScheduleBanner(),
-                        ),
-
-                        const SizedBox(height: 28),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  LifeStoryBottomBar(
+                    currentIndex: 4,
+                    patientId: _patientId,
+                  ),
+                ],
+              ),
             ),
     );
   }
 
-  Widget _buildPatientActivity() {
-    final memory = _memories.isEmpty ? null : _memories.first;
-    final answer = memory == null
-        ? null
-        : _activityType == 'Who is this?'
-        ? (memory.taggedPeople.isEmpty
-              ? memory.place
-              : memory.taggedPeople.first)
-        : memory.title;
-    final options = memory == null
-        ? const <String>[]
-        : <String>{
-            answer ?? 'This memory',
-            if (memory.place.isNotEmpty) memory.place,
-            ...memory.taggedPeople.take(2),
-            'I am not sure',
-          }.toList();
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(title: const Text('Memory Activity')),
-      body: memory == null
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'There are no saved memories to explore yet.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20),
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => setState(() {
-                          _activityType = 'Who is this?';
-                          _activityFeedback = null;
-                          _showHint = false;
-                        }),
-                        child: const Text('Who is this?'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => setState(() {
-                          _activityType = 'Do you remember?';
-                          _activityFeedback = null;
-                          _showHint = false;
-                        }),
-                        child: const Text('Do you remember?'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                MemoryIllustration(
-                  illustrationKey: memory.illustrationKey,
-                  localImagePath: memory.localImagePath,
-                  photoBase64: memory.photoBase64,
-                  photoUrl: memory.photoUrl,
-                  height: 210,
-                  fit: BoxFit.cover,
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  _activityType == 'Who is this?'
-                      ? 'Who is in this memory?'
-                      : 'Do you remember ${memory.title}?',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.titleNavy,
-                  ),
-                ),
-                if (_showHint) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'Hint: ${memory.place.isNotEmpty ? 'This memory is connected to ${memory.place}.' : 'Look at the picture and take your time.'}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                ...options.map(
-                  (option) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: OutlinedButton(
-                      onPressed: () => setState(() {
-                        _activityFeedback = option == answer
-                            ? 'That is a lovely memory. Well done.'
-                            : 'That is okay. Memories can be hard to recall. The answer is ${answer ?? 'in this memory'}.';
-                      }),
-                      child: Text(option, style: const TextStyle(fontSize: 18)),
-                    ),
-                  ),
-                ),
-                if (_activityFeedback != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      _activityFeedback!,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        color: AppColors.brandTeal,
-                      ),
-                    ),
-                  ),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () => setState(() => _showHint = true),
-                      child: const Text('Hint'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _activityFeedback =
-                            'That is okay. You can try another memory when you are ready.';
-                      }),
-                      child: const Text('Skip'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+  /// The photo uploaded for the prompt's memory (prompts saved earlier may
+  /// not carry it themselves, so it is looked up from the memory).
+  Widget _promptPhoto(RecallPromptModel prompt) {
+    MemoryModel? memory;
+    for (final m in _memories) {
+      if (m.id == prompt.memoryId) {
+        memory = m;
+        break;
+      }
+    }
+    String? pick(String? own, String? fromMemory) =>
+        (own?.isNotEmpty ?? false) ? own : fromMemory;
+    return MemoryIllustration(
+      localImagePath: pick(prompt.localImagePath, memory?.localImagePath),
+      photoBase64: pick(prompt.photoBase64, memory?.photoBase64),
+      photoUrl: pick(prompt.photoUrl, memory?.photoUrl),
+      fit: BoxFit.cover,
     );
   }
 
   Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0F325E), Color(0xFF135896), Color(0xFF1A6CB0)],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Back Button
-              GestureDetector(
-                onTap: () {
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRoutes.lifeStoryHub);
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  margin: const EdgeInsets.only(right: 12, top: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-              ),
-
-              // Title & Subtitle
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      'Recall prompts',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Generated from stored memories',
-                      style: TextStyle(
-                        color: Color(0xFFBFDBFE),
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Generate Button with sparkle icon
-              GestureDetector(
-                onTap: _generateAIPrompt,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(Icons.auto_awesome, color: Colors.white, size: 15),
-                      SizedBox(width: 5),
-                      Text(
-                        'Generate',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+    return SafeArea(
+      bottom: false,
+      child: AppPageHeader(
+        title: 'Recall prompts',
+        subtitle: 'From stored memories',
+        actions: [
+          FilledButton.icon(
+            onPressed: _generateAIPrompt,
+            icon: const Icon(Icons.auto_awesome, size: 16),
+            label: const Text('Generate'),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -564,13 +362,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                 SizedBox(
                   width: double.infinity,
                   height: 140,
-                  child: MemoryIllustration(
-                    illustrationKey: prompt.illustrationKey,
-                    localImagePath: prompt.localImagePath,
-                    photoBase64: prompt.photoBase64,
-                    photoUrl: prompt.photoUrl,
-                    fit: BoxFit.cover,
-                  ),
+                  child: _promptPhoto(prompt),
                 ),
 
                 // Difficulty Pill Badge (e.g. "Easy")
@@ -583,7 +375,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0066BD),
+                      color: AppColors.primary,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
@@ -615,7 +407,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                   Text(
                     'From: ${prompt.memoryTitle}',
                     style: const TextStyle(
-                      color: Color(0xFF64748B),
+                      color: AppColors.textMuted,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -650,7 +442,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                               gradient: const LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [Color(0xFF48BB78), Color(0xFF2EAA55)],
+                                colors: [Color(0xFF48BB78), AppColors.success],
                               ),
                               borderRadius: BorderRadius.circular(24),
                               boxShadow: [
@@ -699,7 +491,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(24),
                               border: Border.all(
-                                color: const Color(0xFFCBD5E1),
+                                color: AppColors.borderStrong,
                                 width: 1.2,
                               ),
                             ),
@@ -707,7 +499,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                               child: Text(
                                 'Edit',
                                 style: TextStyle(
-                                  color: Color(0xFF0066BD),
+                                  color: AppColors.primary,
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -756,13 +548,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
               child: SizedBox(
                 width: 58,
                 height: 58,
-                child: MemoryIllustration(
-                  illustrationKey: prompt.illustrationKey,
-                  localImagePath: prompt.localImagePath,
-                  photoBase64: prompt.photoBase64,
-                  photoUrl: prompt.photoUrl,
-                  fit: BoxFit.cover,
-                ),
+                child: _promptPhoto(prompt),
               ),
             ),
 
@@ -789,7 +575,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
                     '${prompt.difficulty} • ${prompt.memoryTitle}',
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF64748B),
+                      color: AppColors.textMuted,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -810,15 +596,15 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFEBF5FF),
+          color: AppColors.infoLight,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFBFDBFE), width: 1.0),
+          border: Border.all(color: AppColors.primarySoft, width: 1.0),
         ),
         child: Row(
           children: [
             const Icon(
               Icons.access_time_rounded,
-              color: Color(0xFF0066BD),
+              color: AppColors.primary,
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -826,7 +612,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
               child: Text(
                 'Smart schedule: daily at ${_promptService.smartScheduleTime}',
                 style: const TextStyle(
-                  color: Color(0xFF0066BD),
+                  color: AppColors.primary,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -834,7 +620,7 @@ class _RecallPromptsScreenState extends State<RecallPromptsScreen> {
             ),
             const Icon(
               Icons.chevron_right_rounded,
-              color: Color(0xFF0066BD),
+              color: AppColors.primary,
               size: 20,
             ),
           ],

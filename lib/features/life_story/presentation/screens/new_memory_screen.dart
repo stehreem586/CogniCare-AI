@@ -1,11 +1,14 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../app/route_args.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/image_compressor.dart';
 import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../services/auth_state_service.dart';
+import '../../data/patient_scope.dart';
 import '../../data/models/memory_model.dart';
 import '../../data/repositories/memory_repository_impl.dart';
 import '../../domain/repositories/memory_repository.dart';
@@ -22,7 +25,11 @@ class NewMemoryScreen extends StatefulWidget {
     this.memoryRepository,
     this.patientId,
     this.existingMemory,
+    this.initialEra,
   });
+
+  /// Era to preselect for a new memory (e.g. from the timeline).
+  final String? initialEra;
 
   @override
   State<NewMemoryScreen> createState() => _NewMemoryScreenState();
@@ -38,7 +45,11 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
   DateTime _selectedDate = DateTime.now();
   String _selectedEra = 'Childhood';
   List<String> _taggedPeople = [];
-  String? _illustrationKey = 'murree_picnic';
+
+  /// Kept only for memories saved with an old drawn preset; new memories
+  /// use uploaded photos only.
+  String? _illustrationKey;
+
   /// Compressed photo (base64 JPEG) that is stored in Firestore with the memory.
   String? _photoBase64;
   String? _photoInfo;
@@ -70,9 +81,9 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is String && _eras.contains(args)) {
-      _selectedEra = args;
+    final era = widget.initialEra;
+    if (era != null && _eras.contains(era)) {
+      _selectedEra = era;
     }
   }
 
@@ -133,14 +144,14 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                      color: AppColors.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Upload Memory Photo',
+                  'Add a photo',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -150,7 +161,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                 const SizedBox(height: 14),
                 ListTile(
                   leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFEFF6FF),
+                    backgroundColor: AppColors.surfaceBlue,
                     child: Icon(
                       Icons.photo_library_outlined,
                       color: AppColors.primary,
@@ -167,7 +178,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                 ),
                 ListTile(
                   leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFEFF6FF),
+                    backgroundColor: AppColors.surfaceBlue,
                     child: Icon(
                       Icons.camera_alt_outlined,
                       color: AppColors.primary,
@@ -182,55 +193,11 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                     _pickImage(ImageSource.camera);
                   },
                 ),
-                const Divider(),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: Text(
-                    'Or select a classic life story preset:',
-                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-                  ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _buildPresetChip('School Day', 'school_day'),
-                    _buildPresetChip('Eid at Nani\'s', 'eid_house'),
-                    _buildPresetChip('Lahore Fort', 'lahore_fort'),
-                    _buildPresetChip('Murree Picnic', 'murree_picnic'),
-                    _buildPresetChip('Graduation', 'graduation'),
-                    _buildPresetChip('Wedding Day', 'wedding'),
-                  ],
-                ),
                 const SizedBox(height: 12),
               ],
             ),
           ),
         );
-      },
-    );
-  }
-
-  Widget _buildPresetChip(String label, String key) {
-    final isSelected = _illustrationKey == key && _photoBase64 == null;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      selectedColor: AppColors.primaryLight,
-      labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textPrimary,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        fontSize: 12.5,
-      ),
-      onSelected: (val) {
-        if (val) {
-          setState(() {
-            _illustrationKey = key;
-            _photoBase64 = null;
-            _photoInfo = null;
-          });
-          Navigator.pop(context);
-        }
       },
     );
   }
@@ -281,7 +248,10 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       return;
     }
     if (_isProcessingPhoto) {
-      SnackbarUtils.showInfo(context, 'Please wait, the photo is being compressed.');
+      SnackbarUtils.showInfo(
+        context,
+        'Please wait, the photo is being compressed.',
+      );
       return;
     }
 
@@ -290,13 +260,14 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
     });
 
     final existing = widget.existingMemory;
-    final targetPatientId =
-        widget.patientId ??
-        existing?.patientId ??
-        (Firebase.apps.isNotEmpty
-            ? AuthStateService.instance.currentUserProfile?.uid
-            : null) ??
-        'patient_rahim_khan';
+    final targetPatientId = PatientScope.resolve(
+      widget.patientId ?? existing?.patientId,
+    );
+    if (targetPatientId == null) {
+      setState(() => _isSaving = false);
+      SnackbarUtils.showError(context, PatientScope.noPatientMessage);
+      return;
+    }
 
     final caregiverId =
         (Firebase.apps.isNotEmpty
@@ -352,9 +323,10 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       if (_isEditing) {
         Navigator.of(context).pop(memoryToSave);
       } else {
+        final args = PatientArgs(patientId: targetPatientId);
         Navigator.of(context).pushReplacementNamed(
-          AppRoutes.memoryLibrary,
-          arguments: {'patientId': targetPatientId},
+          AppRoutes.withQuery(AppRoutes.memoryLibrary, args.toQuery()),
+          arguments: args,
         );
       }
     } catch (e) {
@@ -387,22 +359,9 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          _isEditing ? 'Edit memory' : 'New memory',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.titleNavy,
-          ),
-        ),
-      ),
+    return AppScaffold(
+      title: _isEditing ? 'Edit memory' : 'New memory',
+      padding: EdgeInsets.zero,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -446,7 +405,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _handleSaveMemory,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2EAA55),
+                      backgroundColor: AppColors.success,
                       foregroundColor: Colors.white,
                       elevation: 2,
                       shadowColor: const Color(
@@ -485,12 +444,64 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
     );
   }
 
+  /// True when the memory has a real photo (new or already saved).
+  bool get _hasPhoto =>
+      (_photoBase64?.isNotEmpty ?? false) ||
+      (widget.existingMemory?.photoBase64?.isNotEmpty ?? false) ||
+      (widget.existingMemory?.photoUrl?.isNotEmpty ?? false) ||
+      (widget.existingMemory?.localImagePath?.isNotEmpty ?? false);
+
+  /// Empty photo area: one large "Add photo" target.
+  Widget _buildAddPhotoPrompt() {
+    return Material(
+      color: AppColors.surfaceBlue,
+      child: InkWell(
+        key: const ValueKey('memory-add-photo'),
+        onTap: _showImageOptions,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.add_a_photo_rounded,
+                  color: Colors.white,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Add photo',
+                style: TextStyle(
+                  color: AppColors.titleNavy,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'From your gallery or camera',
+                style: TextStyle(color: AppColors.textBody, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPhotoPreviewCard() {
     return Container(
       width: double.infinity,
       height: 260,
       decoration: BoxDecoration(
-        color: const Color(0xFF0D2847),
+        color: _hasPhoto ? AppColors.textPrimary : AppColors.surfaceBlue,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -506,12 +517,20 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
           fit: StackFit.expand,
           children: [
             // Image / Illustrated Scene
-            AdaptivePhoto(
-              illustrationKey: _illustrationKey,
-              photoBase64: _photoBase64,
-              height: 260,
-              borderRadius: 22,
-            ),
+            if (_hasPhoto)
+              AdaptivePhoto(
+                photoBase64: _photoBase64,
+                localImagePath: _photoBase64 == null
+                    ? widget.existingMemory?.localImagePath
+                    : null,
+                photoUrl: _photoBase64 == null
+                    ? widget.existingMemory?.photoUrl
+                    : null,
+                height: 260,
+                borderRadius: 22,
+              )
+            else
+              _buildAddPhotoPrompt(),
 
             if (_isProcessingPhoto)
               Container(
@@ -542,46 +561,47 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
               ),
 
             // Change Photo Button at Bottom-Right
-            Positioned(
-              right: 14,
-              bottom: 14,
-              child: GestureDetector(
-                onTap: _showImageOptions,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.3),
-                      width: 1.0,
+            if (_hasPhoto)
+              Positioned(
+                right: 14,
+                bottom: 14,
+                child: GestureDetector(
+                  onTap: _showImageOptions,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
                     ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.camera_alt_outlined,
-                        size: 16,
-                        color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.3),
+                        width: 1.0,
                       ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Change photo',
-                        style: TextStyle(
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.camera_alt_outlined,
+                          size: 16,
                           color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 6),
+                        Text(
+                          'Change photo',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -593,7 +613,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       child: Row(
@@ -610,7 +630,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
               decoration: const InputDecoration(
                 labelText: 'Title',
                 labelStyle: TextStyle(
-                  color: Color(0xFF64748B),
+                  color: AppColors.textMuted,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                 ),
@@ -644,7 +664,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                border: Border.all(color: AppColors.border, width: 1.2),
               ),
               child: Row(
                 children: [
@@ -662,7 +682,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                           'Date',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: Color(0xFF64748B),
+                            color: AppColors.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -693,7 +713,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+              border: Border.all(color: AppColors.border, width: 1.2),
             ),
             child: Row(
               children: [
@@ -709,7 +729,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Place',
                       labelStyle: TextStyle(
-                        color: Color(0xFF64748B),
+                        color: AppColors.textMuted,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -739,7 +759,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: AppColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
@@ -772,9 +792,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                   child: Text(
                     era,
                     style: TextStyle(
-                      color: isSelected
-                          ? Colors.white
-                          : const Color(0xFF64748B),
+                      color: isSelected ? Colors.white : AppColors.textMuted,
                       fontSize: 13.5,
                       fontWeight: isSelected
                           ? FontWeight.bold
@@ -796,7 +814,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       child: Row(
         children: [
@@ -850,7 +868,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
         width: 36,
         height: 36,
         decoration: const BoxDecoration(
-          color: Color(0xFFEFF6FF),
+          color: AppColors.surfaceBlue,
           shape: BoxShape.circle,
         ),
         child: const Icon(
@@ -892,7 +910,7 @@ class _NewMemoryScreenState extends State<NewMemoryScreen> {
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F325E),
+                    color: AppColors.navyDeep,
                   ),
                 ),
               ),

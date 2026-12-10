@@ -97,6 +97,16 @@ class _LiveFaceCameraState extends State<LiveFaceCamera>
       }
       final source = _CameraFrameSource(camera, description);
       await source.begin();
+      if (!mounted) {
+        // Closed while the camera was starting: release it now, or it would
+        // stay on with nothing showing it.
+        source.end();
+        try {
+          if (camera.value.isStreamingImages) await camera.stopImageStream();
+        } catch (_) {}
+        await camera.dispose();
+        return;
+      }
       setState(() {
         _camera = camera;
         _source = source;
@@ -374,7 +384,7 @@ class _StatusLine extends StatelessWidget {
           Text(
             c.message!,
             key: const ValueKey('live-face-hint'),
-            style: const TextStyle(fontSize: 16, color: Color(0xFFB54708)),
+            style: const TextStyle(fontSize: 16, color: AppColors.warningDark),
           ),
         ],
       ],
@@ -391,17 +401,17 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF1F0),
+      color: AppColors.errorLight,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
       children: [
-        Icon(icon, color: const Color(0xFFB42318)),
+        Icon(icon, color: AppColors.errorDark),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 16, color: Color(0xFFB42318)),
+            style: const TextStyle(fontSize: 16, color: AppColors.errorDark),
           ),
         ),
       ],

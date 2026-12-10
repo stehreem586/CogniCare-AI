@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/app_ui_kit.dart';
+import '../../../../core/widgets/app_dialogs.dart';
+import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/snackbar_utils.dart';
@@ -29,8 +30,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_targetUid.isEmpty) {
-      final routeArg = ModalRoute.of(context)?.settings.arguments as String?;
-      _targetUid = routeArg ?? widget.patientId ?? AuthStateService.instance.currentFirebaseUser?.uid ?? '';
+      _targetUid = widget.patientId ?? AuthStateService.instance.currentFirebaseUser?.uid ?? '';
     }
   }
 
@@ -155,23 +155,14 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
   }
 
   Future<void> _handleDeleteContact(EmergencyContact contact) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Contact'),
-        content: Text('Are you sure you want to delete ${contact.name} from emergency contacts?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirm = await AppDialogs.confirm(
+      context,
+      title: 'Delete contact',
+      message:
+          'Are you sure you want to delete ${contact.name} from emergency contacts?',
+      confirmLabel: 'Delete',
+      destructive: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirm == true) {
@@ -194,12 +185,10 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Emergency Contacts'),
-      ),
-      body: AppBackdrop(child: _targetUid.isEmpty
+    return AppScaffold(
+      title: 'Emergency contacts',
+      padding: EdgeInsets.zero,
+      body: _targetUid.isEmpty
           ? const AppLoader(message: 'Loading contacts...')
           : StreamBuilder<List<EmergencyContact>>(
               stream: ProfileRepositoryImpl().streamEmergencyContacts(uid: _targetUid),
@@ -223,15 +212,6 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Emergency Contacts',
-                          style: TextStyle(
-                            color: AppColors.titleNavy,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
                         const Text(
                           'Keep quick emergency contact information updated.',
                           style: TextStyle(
@@ -291,7 +271,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                   ),
                 );
               },
-            )),
+            ),
     );
   }
 }

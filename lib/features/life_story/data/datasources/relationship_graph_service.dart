@@ -4,10 +4,9 @@ import '../models/relationship_node_model.dart';
 import '../models/memory_model.dart';
 
 class RelationshipGraphService {
-  static final RelationshipGraphService _instance =
-      RelationshipGraphService._internal();
-  factory RelationshipGraphService() => _instance;
-  RelationshipGraphService._internal();
+  /// One instance per screen: the graph belongs to one patient and must never
+  /// be shared between patients (Module 4 data isolation).
+  RelationshipGraphService();
 
   List<RelationshipNode> _nodes = [];
   List<RelationshipEdge> _edges = [];

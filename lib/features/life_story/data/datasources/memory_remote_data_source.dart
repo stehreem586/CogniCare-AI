@@ -19,6 +19,11 @@ class MemoryRemoteDataSourceImpl implements MemoryRemoteDataSource {
   // In-memory cache & initial demo memories matching the design screens
   static final Map<String, List<MemoryModel>> _cachedMemories = {};
 
+  /// Forgets every cached life story. Called whenever the signed-in account
+  /// changes (sign in, sign out), so a later user can never be shown a
+  /// cached copy of a patient they are not allowed to read.
+  static void clearCache() => _cachedMemories.clear();
+
   MemoryRemoteDataSourceImpl({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
 

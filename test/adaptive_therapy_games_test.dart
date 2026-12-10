@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cognicare_ai/features/adaptive_therapy/data/therapy_recommender.dart';
+import 'package:cognicare_ai/features/adaptive_therapy/data/mock_therapy_data.dart';
+import 'package:cognicare_ai/features/emotion_analysis/data/models/emotion_models.dart';
 import 'package:cognicare_ai/features/adaptive_therapy/data/models/therapy_models.dart';
 import 'package:cognicare_ai/features/adaptive_therapy/presentation/screens/activity_complete_screen.dart';
 import 'package:cognicare_ai/features/adaptive_therapy/presentation/screens/cognitive_game_screen.dart';
@@ -110,16 +113,42 @@ void main() {
     expect(find.textContaining('Confidence:'), findsNothing);
   });
 
-  testWidgets('patient More has no caregiver access and includes patient tools', (tester) async {
+  testWidgets('therapy page explains the suggestion from the latest mood', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: PatientTherapyShell(initialTab: TherapyModuleTab.more),
+      MaterialApp(
+        home: PatientTherapyShell(
+          recommendation: TherapyRecommender.forMood(
+            EmotionState.anxious,
+            patientName: 'Sara',
+          ),
+        ),
       ),
     );
+    await tester.pumpAndSettle();
 
-    expect(find.text('More'), findsOneWidget);
-    expect(find.text('All therapy types'), findsOneWidget);
-    expect(find.text('Wellness tips'), findsOneWidget);
-    expect(find.text('Caregiver view (Module 3)'), findsNothing);
+    expect(find.text('Therapy activities'), findsOneWidget);
+    expect(find.textContaining('Sara felt anxious'), findsOneWidget);
+    expect(find.text('Deep Breathing Exercise'), findsOneWidget);
+    // No made-up names or caregiver tools on the patient's page.
+    expect(find.textContaining('Ahmed'), findsNothing);
+    expect(find.text('More'), findsNothing);
+  });
+
+  test('suggestions follow the mood (scope FE-1, FE-3)', () {
+    expect(
+      TherapyRecommender.forMood(EmotionState.confused).route,
+      TherapyRouteNames.activityDetail,
+    );
+    expect(
+      TherapyRecommender.forMood(EmotionState.calm).route,
+      TherapyRouteNames.cognitiveGame,
+    );
+    expect(
+      TherapyRecommender.forMood(EmotionState.sad).route,
+      TherapyRouteNames.memoryExercise,
+    );
+    expect(TherapyRecommender.forMood(null).mood, isNull);
   });
 }

@@ -51,7 +51,7 @@ class AppDropdown<T> extends StatelessWidget {
           floatingLabelBehavior: FloatingLabelBehavior.always,
           labelText: label,
           labelStyle: const TextStyle(
-            color: Color(0xFF5A7188),
+            color: AppColors.textBody,
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
@@ -67,7 +67,7 @@ class AppDropdown<T> extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: const BoxDecoration(
-                color: Color(0xFFEFF6FF),
+                color: AppColors.surfaceBlue,
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -84,14 +84,14 @@ class AppDropdown<T> extends StatelessWidget {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Color(0xFFE2E8F0),
+              color: AppColors.border,
               width: 1.2,
             ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Color(0xFFE2E8F0),
+              color: AppColors.border,
               width: 1.2,
             ),
           ),
@@ -105,14 +105,14 @@ class AppDropdown<T> extends StatelessWidget {
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Colors.redAccent,
+              color: AppColors.error,
               width: 1.2,
             ),
           ),
           focusedErrorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16.0),
             borderSide: const BorderSide(
-              color: Colors.redAccent,
+              color: AppColors.error,
               width: 1.8,
             ),
           ),

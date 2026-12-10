@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../services/auth_state_service.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../data/mock_therapy_data.dart';
-import '../theme/therapy_colors.dart';
 import '../widgets/therapy_common.dart';
 import '../widgets/therapy_illustrations.dart';
 
@@ -16,6 +17,12 @@ class ActivityCompleteScreen extends StatelessWidget {
   final VoidCallback onBackHome;
   final TherapyActivityResult? result;
 
+  /// "Great job, <first name>!" for the signed-in patient.
+  static String _greeting() {
+    final name = AuthStateService.instance.currentUserProfile?.name.trim() ?? '';
+    return name.isEmpty ? 'Great job!' : 'Great job, ${name.split(' ').first}!';
+  }
+
   @override
   Widget build(BuildContext context) {
     return TherapyPage(
@@ -27,10 +34,10 @@ class ActivityCompleteScreen extends StatelessWidget {
               const SizedBox(height: 12),
               const SparkleSmiley(),
               const SizedBox(height: 8),
-              const Text(
-                'Great Job, ${TherapyMocks.patientFirstName}!',
-                style: TextStyle(
-                  color: TherapyColors.navy,
+              Text(
+                _greeting(),
+                style: const TextStyle(
+                  color: AppColors.titleNavy,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                 ),
@@ -40,17 +47,17 @@ class ActivityCompleteScreen extends StatelessWidget {
                 result == null
                     ? 'You completed the relaxation exercise.'
                     : 'You completed ${result!.activityTitle}.',
-                style: TextStyle(color: TherapyColors.body, fontSize: 14.5),
+                style: TextStyle(color: AppColors.textBody, fontSize: 14.5),
               ),
               if (result != null) ...[
                 const SizedBox(height: 18),
                 TherapyCard(
-                  color: const Color(0xFFE7F7F1),
+                  color: AppColors.successLight,
                   child: Row(
                     children: [
                       const Icon(
                         Icons.insights_rounded,
-                        color: TherapyColors.tealDark,
+                        color: AppColors.brandTeal,
                         size: 34,
                       ),
                       const SizedBox(width: 14),
@@ -61,7 +68,7 @@ class ActivityCompleteScreen extends StatelessWidget {
                             const Text(
                               'Session score',
                               style: TextStyle(
-                                color: TherapyColors.body,
+                                color: AppColors.textBody,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -69,7 +76,7 @@ class ActivityCompleteScreen extends StatelessWidget {
                             Text(
                               '${result!.percentage}%  ·  ${result!.correctAnswers} of ${result!.totalQuestions} correct',
                               style: const TextStyle(
-                                color: TherapyColors.navy,
+                                color: AppColors.titleNavy,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -87,7 +94,7 @@ class ActivityCompleteScreen extends StatelessWidget {
                 child: Text(
                   'Recommended for You',
                   style: TextStyle(
-                    color: TherapyColors.navy,
+                    color: AppColors.titleNavy,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
@@ -95,20 +102,20 @@ class ActivityCompleteScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               TherapyCard(
-                color: const Color(0xFFF6EEFC),
+                color: AppColors.cardPurple,
                 child: Row(
                   children: [
                     Container(
                       width: 48,
                       height: 48,
                       decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: const Icon(Icons.self_improvement_rounded, color: Color(0xFF9B6BDB)),
+                      child: const Icon(Icons.self_improvement_rounded, color: AppColors.accentPurple),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
                         'Continue with a short mindfulness activity to maintain your calm mood.',
-                        style: TextStyle(color: TherapyColors.body, fontSize: 13.5, height: 1.4),
+                        style: TextStyle(color: AppColors.textBody, fontSize: 13.5, height: 1.4),
                       ),
                     ),
                   ],
@@ -122,7 +129,7 @@ class ActivityCompleteScreen extends StatelessWidget {
                 child: const Text(
                   'Back to Home',
                   style: TextStyle(
-                    color: TherapyColors.muted,
+                    color: AppColors.textSubtle,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

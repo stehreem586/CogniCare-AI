@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../app/routes.dart';
+import '../../../../app/app_navigator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -13,7 +17,6 @@ import '../../services/live_face_controller.dart';
 import '../../services/voice_recorder.dart';
 import '../widgets/emotion_widgets.dart';
 import '../widgets/live_face_camera.dart';
-import 'emotion_history_screen.dart';
 
 /// Module 2: a mood check-in for the patient.
 ///
@@ -48,6 +51,9 @@ class EmotionCheckInScreen extends StatefulWidget {
   /// iOS and web; a photo elsewhere.
   final bool? useLiveCamera;
 
+  /// The camera never stays on longer than this.
+  static const Duration maxCameraTime = Duration(minutes: 2);
+
   @override
   State<EmotionCheckInScreen> createState() => _EmotionCheckInScreenState();
 }
@@ -70,6 +76,10 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
 
   /// Live camera open.
   bool _cameraOn = false;
+  Timer? _cameraTimer;
+
+  /// The mood check started by itself once the face was read.
+  bool _autoStarted = false;
 
   /// A photo, on devices without a live camera.
   Uint8List? _photoBytes;
@@ -82,6 +92,10 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   String? _error;
   EmotionAnalysisResult? _result;
   _SaveState _saveState = _SaveState.idle;
+  String? _saveError;
+
+  /// Kept so a failed save can be retried.
+  (EmotionAnalysisResult, String)? _unsaved;
 
   @override
   void initState() {
@@ -92,6 +106,7 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   @override
   void dispose() {
     _recordTimer?.cancel();
+    _cameraTimer?.cancel();
     _textController.dispose();
     _recorder?.dispose();
     _live.removeListener(_onLive);
@@ -100,7 +115,37 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   }
 
   void _onLive() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _maybeFinishFace();
+  }
+
+  /// Once enough good frames are in, close the camera and record the mood
+  /// without waiting for a button press. Waits while a voice note records.
+  void _maybeFinishFace() {
+    if (!_cameraOn || _autoStarted || _analyzing || _recording) return;
+    if (!_live.isReady) return;
+    _autoStarted = true;
+    Future.microtask(() {
+      if (mounted && _cameraOn) _analyze();
+    });
+  }
+
+  /// Safety limit: close the camera after [maxCameraTime], using the face
+  /// if it was read at all.
+  void _onCameraTimeout() {
+    if (!mounted || !_cameraOn || _analyzing) return;
+    if (_live.goodFrames > 0 && !_recording) {
+      _analyze();
+      return;
+    }
+    _cameraTimer?.cancel();
+    setState(() {
+      _cameraOn = false;
+      _error =
+          'I could not see your face clearly, so I closed the camera. '
+          'Tap "Open camera" to try again.';
+    });
   }
 
   bool get _hasFace => _photoBytes != null || _live.goodFrames > 0;
@@ -110,13 +155,19 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
 
   void _startCamera() {
     _live.reset();
+    _autoStarted = false;
+    _cameraTimer?.cancel();
+    _cameraTimer = Timer(EmotionCheckInScreen.maxCameraTime, _onCameraTimeout);
     setState(() {
       _cameraOn = true;
       _error = null;
     });
   }
 
-  void _stopCamera() => setState(() => _cameraOn = false);
+  void _stopCamera() {
+    _cameraTimer?.cancel();
+    setState(() => _cameraOn = false);
+  }
 
   Future<void> _takePhoto() async {
     final useCamera =
@@ -186,6 +237,8 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
         _audioBytes = bytes;
         if (bytes == null) _error = 'Nothing was recorded. Please try again.';
       });
+      // The face may have been ready while the voice note was recording.
+      _maybeFinishFace();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -196,6 +249,8 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   }
 
   Future<void> _analyze() async {
+    // Blocks the automatic finish from starting a second check.
+    _autoStarted = true;
     if (_recording) await _stopRecording();
     if (!mounted) return;
     if (!_hasInput) {
@@ -209,6 +264,7 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
     FocusScope.of(context).unfocus();
     // The best frames of the last few seconds; the camera can close now.
     final frames = _photoBytes != null ? [_photoBytes!] : _live.bestFrames();
+    _cameraTimer?.cancel();
     setState(() {
       _cameraOn = false;
       _analyzing = true;
@@ -245,7 +301,11 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
   }
 
   Future<void> _save(EmotionAnalysisResult result, String text) async {
-    setState(() => _saveState = _SaveState.saving);
+    _unsaved = (result, text);
+    setState(() {
+      _saveState = _SaveState.saving;
+      _saveError = null;
+    });
     try {
       await _repository.saveEntry(
         EmotionLogEntry.fromResult(
@@ -254,10 +314,39 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
           text: text,
         ),
       );
+      _unsaved = null;
       if (mounted) setState(() => _saveState = _SaveState.saved);
-    } catch (_) {
-      if (mounted) setState(() => _saveState = _SaveState.failed);
+    } catch (e) {
+      debugPrint('Emotion check-in was not saved: $e');
+      if (mounted) {
+        setState(() {
+          _saveState = _SaveState.failed;
+          _saveError = _saveErrorText(e);
+        });
+      }
     }
+  }
+
+  static String _saveErrorText(Object error) {
+    final code = error is FirebaseException ? error.code : '';
+    switch (code) {
+      case 'permission-denied':
+        return 'Could not save this check-in: the online database did not '
+            'allow it. Its security rules need to be published to Firebase.';
+      case 'unauthenticated':
+        return 'Could not save this check-in. Please log in again.';
+      case 'unavailable':
+      case 'deadline-exceeded':
+        return 'Could not save this check-in. Please check the internet '
+            'connection.';
+      default:
+        return 'Could not save this check-in. Please try again.';
+    }
+  }
+
+  void _retrySave() {
+    final pending = _unsaved;
+    if (pending != null) _save(pending.$1, pending.$2);
   }
 
   void _reset() {
@@ -270,36 +359,31 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
       _result = null;
       _error = null;
       _saveState = _SaveState.idle;
+      _saveError = null;
+      _unsaved = null;
     });
   }
 
-  void _openHistory() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => EmotionHistoryScreen(
-          patientId: widget.patientId,
-          patientName: widget.patientName,
-          repository: _repository,
-        ),
-      ),
-    );
-  }
+  void _openHistory() => AppNavigator.toPatientId(
+    context,
+    AppRoutes.emotionHistory,
+    widget.patientId,
+    patientName: widget.patientName,
+  );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('How are you feeling?'),
-      actions: [
-        IconButton(
-          tooltip: 'My mood history',
-          icon: const Icon(Icons.insights_rounded),
-          onPressed: _openHistory,
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: _result == null ? _buildForm() : _buildResult(_result!),
-    ),
+  Widget build(BuildContext context) => AppScaffold(
+    title: 'How are you feeling?',
+    padding: EdgeInsets.zero,
+    actions: [
+      IconButton(
+        tooltip: 'My mood history',
+        style: IconButton.styleFrom(backgroundColor: Colors.white),
+        icon: const Icon(Icons.insights_rounded, color: AppColors.primary),
+        onPressed: _openHistory,
+      ),
+    ],
+    body: _result == null ? _buildForm() : _buildResult(_result!),
   );
 
   Widget _buildForm() => ListView(
@@ -347,7 +431,7 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
         icon: Icons.mic_rounded,
         title: 'Speak to me',
         subtitle: 'Tell me about your day (up to $maxRecordSeconds seconds)',
-        accent: const Color(0xFF9B6BD6),
+        accent: AppColors.accentPurple,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -359,8 +443,8 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
                   : (_audioBytes == null ? 'Record my voice' : 'Record again'),
               onPressed: _toggleRecording,
               color: _recording
-                  ? const Color(0xFFE5484D)
-                  : const Color(0xFF9B6BD6),
+                  ? AppColors.error
+                  : AppColors.accentPurple,
             ),
             if (_audioBytes != null && !_recording)
               Padding(
@@ -393,12 +477,12 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF1F0),
+            color: AppColors.errorLight,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
             _error!,
-            style: const TextStyle(fontSize: 16, color: Color(0xFFB42318)),
+            style: const TextStyle(fontSize: 16, color: AppColors.errorDark),
           ),
         ),
       ],
@@ -439,6 +523,13 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LiveFaceCamera(controller: _live),
+          const SizedBox(height: 6),
+          const Text(
+            'Your mood is checked and saved by itself once I can see your '
+            'face. The camera then closes.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const ValueKey('emotion-camera-stop'),
@@ -541,6 +632,7 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
     required VoidCallback onPressed,
     required Color color,
   }) => SizedBox(
+    width: double.infinity,
     height: 58,
     child: ElevatedButton.icon(
       key: key,
@@ -674,19 +766,31 @@ class _EmotionCheckInScreenState extends State<EmotionCheckInScreen> {
       ),
       _SaveState.failed => (
         Icons.cloud_off_rounded,
-        'Could not save this check-in. Please check the connection.',
-        const Color(0xFFB42318),
+        _saveError ?? 'Could not save this check-in. Please try again.',
+        AppColors.errorDark,
       ),
       _SaveState.idle => (Icons.circle_outlined, '', Colors.transparent),
     };
     if (_saveState == _SaveState.idle) return const SizedBox.shrink();
-    return Row(
+    final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(icon, color: color),
         const SizedBox(width: 8),
         Flexible(
           child: Text(text, style: TextStyle(fontSize: 15, color: color)),
+        ),
+      ],
+    );
+    if (_saveState != _SaveState.failed) return row;
+    return Column(
+      children: [
+        row,
+        TextButton.icon(
+          key: const ValueKey('emotion-save-retry'),
+          onPressed: _retrySave,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Try saving again'),
         ),
       ],
     );

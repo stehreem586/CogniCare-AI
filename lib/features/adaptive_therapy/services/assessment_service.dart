@@ -32,6 +32,15 @@ class AssessmentService {
     return fallback.take(3).toList();
   }
 
+  /// Moves delayed recall to the end, so its words are asked after the other
+  /// activities (they are learned at the start of the session).
+  static List<AssessmentActivityDefinition> delayedRecallLast(
+    List<AssessmentActivityDefinition> activities,
+  ) => [
+    ...activities.where((a) => a.kind != AssessmentActivityKind.delayedRecall),
+    ...activities.where((a) => a.kind == AssessmentActivityKind.delayedRecall),
+  ];
+
   static int score({required int correctAnswers, required int totalQuestions}) {
     if (totalQuestions <= 0) return 0;
     return ((correctAnswers / totalQuestions) * 100).round().clamp(0, 100);

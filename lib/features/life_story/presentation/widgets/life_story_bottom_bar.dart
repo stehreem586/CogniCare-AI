@@ -1,7 +1,20 @@
 import 'package:flutter/material.dart';
+
+import '../../../../app/app_navigator.dart';
+import '../../../../app/route_args.dart';
 import '../../../../app/routes.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_tokens.dart';
 
+/// Switches between the sections of one patient's life story.
+///
+/// * Caregiver: Overview, Library, Timeline, Map, Recall, plus "Add memory".
+/// * Patient: Overview, Timeline, Relatives, Activities (all read-only).
+///
+/// Sections replace each other (no growing back stack) and always carry the
+/// patient id in the URL, so a reload keeps the same patient.
+///
+/// Section indexes: 0 overview, 1 library, 2 timeline, 3 map, 4 recall.
 class LifeStoryBottomBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int>? onTap;
@@ -18,225 +31,150 @@ class LifeStoryBottomBar extends StatelessWidget {
     this.patientName,
   });
 
+  static const _routes = [
+    AppRoutes.lifeStoryHub,
+    AppRoutes.memoryLibrary,
+    AppRoutes.lifeTimeline,
+    AppRoutes.relationshipMap,
+    AppRoutes.recallPrompts,
+  ];
+
+  void _open(BuildContext context, int index) {
+    onTap?.call(index);
+    if (index == currentIndex) return;
+    final id = patientId?.trim() ?? '';
+    final route = _routes[index];
+    if (id.isEmpty) {
+      Navigator.of(context).pushReplacementNamed(route);
+      return;
+    }
+    final args = PatientArgs(patientId: id, patientName: patientName);
+    Navigator.of(context).pushReplacementNamed(
+      AppRoutes.withQuery(route, args.toQuery()),
+      arguments: args,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFE2E8F0), width: 1.0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, -3),
-          ),
-        ],
+    final sections = readOnly
+        ? const [
+            (0, 'Overview', Icons.home_rounded),
+            (2, 'Timeline', Icons.schedule_rounded),
+            (3, 'Relatives', Icons.people_rounded),
+            (4, 'Activities', Icons.psychology_rounded),
+          ]
+        : const [
+            (0, 'Overview', Icons.home_rounded),
+            (1, 'Library', Icons.photo_library_rounded),
+            (2, 'Timeline', Icons.schedule_rounded),
+            (3, 'Map', Icons.hub_rounded),
+            (4, 'Recall', Icons.psychology_rounded),
+          ];
+
+    final strip = DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 70,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              if (readOnly) ...[
-                _buildNavItem(
-                  index: 0,
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
-                  label: 'Home',
-                  onSelected: () => _handleNavigation(context, 0),
-                ),
-                _buildNavItem(
-                  index: 3,
-                  icon: Icons.people_outline_rounded,
-                  activeIcon: Icons.people_rounded,
-                  label: 'Relatives',
-                  onSelected: () => _handleNavigation(context, 3),
-                ),
-                _buildNavItem(
-                  index: 4,
-                  icon: Icons.psychology_outlined,
-                  activeIcon: Icons.psychology_rounded,
-                  label: 'Activities',
-                  onSelected: () => _handleNavigation(context, 4),
-                ),
-              ] else ...[
-                // Caregiver navigation includes the full memory library.
-                _buildNavItem(
-                  index: 0,
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
-                  label: 'Home',
-                  onSelected: () => _handleNavigation(context, 0),
-                ),
-                _buildNavItem(
-                  index: 1,
-                  icon: Icons.photo_library_outlined,
-                  activeIcon: Icons.photo_library_rounded,
-                  label: 'Library',
-                  onSelected: () => _handleNavigation(context, 1),
-                ),
-                GestureDetector(
-                  onTap: () => Navigator.of(context).pushNamed(
-                    AppRoutes.newMemory,
-                    arguments: {
-                      'patientId': patientId,
-                      'patientName': patientName,
-                    },
-                  ),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF58C97A), Color(0xFF2EAA55)],
-                      ),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF2EAA55,
-                          ).withValues(alpha: 0.45),
-                          blurRadius: 14,
-                          spreadRadius: 2,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: Colors.white,
-                        size: 32,
-                      ),
-                    ),
+              for (final (index, label, icon) in sections)
+                Expanded(
+                  child: _SectionButton(
+                    label: label,
+                    icon: icon,
+                    selected: index == currentIndex,
+                    onTap: () => _open(context, index),
                   ),
                 ),
-                _buildNavItem(
-                  index: 2,
-                  icon: Icons.schedule_outlined,
-                  activeIcon: Icons.schedule_rounded,
-                  label: 'Timeline',
-                  onSelected: () => _handleNavigation(context, 2),
+              if (!readOnly && (patientId?.trim().isNotEmpty ?? false))
+                Tooltip(
+                  message: 'Add memory',
+                  child: FilledButton(
+                    onPressed: () => AppNavigator.toMemoryForm(
+                      context,
+                      patientId: patientId!.trim(),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      shape: const CircleBorder(),
+                      padding: const EdgeInsets.all(12),
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: const Icon(Icons.add_rounded, size: 26),
+                  ),
                 ),
-                _buildNavItem(
-                  index: 3,
-                  icon: Icons.hub_outlined,
-                  activeIcon: Icons.hub_rounded,
-                  label: 'Map',
-                  onSelected: () => _handleNavigation(context, 3),
-                ),
-              ],
             ],
           ),
         ),
       ),
     );
+
+    return strip;
   }
+}
 
-  void _handleNavigation(BuildContext context, int index) {
-    if (onTap != null) {
-      onTap!(index);
-    }
+/// One section of the bar: icon above a short label, equal width, so every
+/// section fits on a phone without scrolling sideways.
+class _SectionButton extends StatelessWidget {
+  const _SectionButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
 
-    if (index == 0 && currentIndex != 0) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.lifeStoryHub,
-        arguments: {
-          'patientId': patientId,
-          'patientName': patientName,
-          'readOnly': readOnly,
-        },
-      );
-    } else if (index == 1 && currentIndex != 1) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.memoryLibrary,
-        arguments: {
-          'patientId': patientId,
-          'patientName': patientName,
-          'readOnly': readOnly,
-        },
-      );
-    } else if (index == 2 && currentIndex != 2) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.lifeTimeline,
-        arguments: {
-          'patientId': patientId,
-          'patientName': patientName,
-          'readOnly': readOnly,
-        },
-      );
-    } else if (index == 3 && currentIndex != 3) {
-      if (readOnly) {
-        Navigator.of(context).pushReplacementNamed(
-          AppRoutes.relationshipMap,
-          arguments: {
-            'patientId': patientId,
-            'patientName': patientName,
-            'readOnly': true,
-          },
-        );
-      } else {
-        Navigator.of(context).pushReplacementNamed(
-          AppRoutes.relationshipMap,
-          arguments: {
-            'patientId': patientId,
-            'patientName': patientName,
-            'readOnly': false,
-          },
-        );
-      }
-    } else if (index == 4 && currentIndex != 4) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.recallPrompts,
-        arguments: {
-          'patientId': patientId,
-          'patientName': patientName,
-          'readOnly': true,
-        },
-      );
-    }
-  }
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
 
-  Widget _buildNavItem({
-    required int index,
-    required IconData icon,
-    required IconData activeIcon,
-    required String label,
-    required VoidCallback onSelected,
-  }) {
-    final bool isSelected = index == currentIndex;
-
-    return GestureDetector(
-      onTap: onSelected,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? AppColors.primary : const Color(0xFF64748B),
-              size: 24,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? AppColors.primary : const Color(0xFF64748B),
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.primary : AppColors.textMuted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primaryLight : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, size: 22, color: color),
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
